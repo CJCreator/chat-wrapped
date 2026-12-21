@@ -63,6 +63,7 @@ test.describe('Privacy, security, and offline guarantees', () => {
 
     await expect(page.locator('[data-card]')).toHaveCount(6);
     await page.getByLabel('Hide names').selectOption('mask');
+    await expect(page.locator('[data-cards-grid]')).toHaveAttribute('aria-busy', 'false');
 
     const phonePattern = /(?:\+?\d[\d\s\-()]{5,}\d|\b\d{7,}\b)/;
     const cards = page.locator('[data-card]');
@@ -72,21 +73,68 @@ test.describe('Privacy, security, and offline guarantees', () => {
     }
   });
 
-  test('6. Offline reload renders landing screen after one successful load', async ({ page, context }) => {
+  test('6. Offline reload works after service worker caches app shell and static assets', async ({ page, context }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Your group chat/i })).toBeVisible();
 
     await page.evaluate(async () => {
-      if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.ready;
+      if (!('serviceWorker' in navigator)) {
+        throw new Error('Service Worker API is unavailable');
+      }
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) {
+        await new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        });
       }
     });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+
+    const swRes = await page.request.get('/sw.js');
+    expect(swRes.ok()).toBe(true);
+    const swText = await swRes.text();
+    expect(swText).not.toContain("'dev'");
+    expect(swText).toContain('/_next/static/');
+
+    const cacheAudit = await page.evaluate(async () => {
+      const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const urls = Array.from(
+        new Set(
+          entries
+            .map((entry) => entry.name)
+            .filter((name) => {
+              try {
+                const parsed = new URL(name);
+                return (
+                  parsed.origin === location.origin &&
+                  /\.(js|mjs|css|woff2?|ttf)$/i.test(parsed.pathname)
+                );
+              } catch {
+                return false;
+              }
+            })
+        )
+      );
+
+      const missing: string[] = [];
+      for (const url of urls) {
+        const cached = await caches.match(url);
+        if (!cached) {
+          missing.push(url);
+        }
+      }
+      return { total: urls.length, missing };
+    });
+
+    expect(cacheAudit.total).toBeGreaterThan(0);
+    expect(cacheAudit.missing).toEqual([]);
 
     await context.setOffline(true);
     try {
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.reload();
       await expect(page.getByRole('heading', { name: /Your group chat/i })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Try with sample group chat' })).toBeVisible();
+      await page.getByRole('button', { name: 'Try with sample group chat' }).click();
+      await expect(page.locator('[data-card]')).toHaveCount(6);
     } finally {
       await context.setOffline(false);
     }

@@ -1,0 +1,6 @@
+2024-03-15, 09:12 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
+2024-03-15, 09:13 - Asha: ISO date format
+2024/03/16, 18:05:30 - Ravi: slash separated
+2024-03-16 18:06 - Meera: no comma after the date
+2024-03-17, 07:45 - Asha added Kabir
+2024-03-17, 07:50 - Kabir: thanks for adding me

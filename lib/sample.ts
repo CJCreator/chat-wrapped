@@ -1,5 +1,24 @@
 import type { ChatStatsView } from './types';
 
+const HOURLY = [3, 2, 1, 1, 1, 2, 4, 7, 10, 12, 13, 15, 18, 16, 14, 15, 17, 20, 24, 30, 38, 46, 52, 60].map((n) => n * 40);
+
+/** Splits each hour's total across the 7 days (0 = Sunday); Fridays and Saturdays run hottest late at night. The remainder lands on Saturday, so column sums equal HOURLY. */
+const WEEK_HOURS = (() => {
+  const grid = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
+  HOURLY.forEach((total, h) => {
+    const weekend = h >= 22 ? 3 : h >= 20 ? 2 : 1;
+    const weights = [1, 1, 1, 1, 1, weekend, weekend];
+    const sum = weights.reduce((a, b) => a + b, 0);
+    let left = total;
+    weights.forEach((w, d) => {
+      grid[d][h] = Math.floor((total * w) / sum);
+      left -= grid[d][h];
+    });
+    grid[6][h] += left;
+  });
+  return grid;
+})();
+
 /** Preview data for "Try with sample group chat" — matches the Figma comps. No parsing involved. */
 export const sampleStats: ChatStatsView = {
   groupTitle: 'College Squad 2026',
@@ -8,10 +27,14 @@ export const sampleStats: ChatStatsView = {
   activeDays: 318,
   totalMessages: 42810,
   messagesBySender: { Aarav: 9820, Meera: 7410, Rohan: 6190, Isha: 4870, Kabir: 3560, Diya: 3100, Vihaan: 2800, Anaya: 2200, Arjun: 1500, Sara: 1360 },
-  busiestHour: 23,
+  busiestHour: HOURLY.indexOf(Math.max(...HOURLY)),
   busiestDayOfWeek: 6,
   longestStreakDays: 47,
-  hourlyCounts: [3, 2, 1, 1, 1, 2, 4, 7, 10, 12, 13, 15, 18, 16, 14, 15, 17, 20, 24, 30, 38, 46, 52, 60].map((n) => n * 40),
+  hourlyCounts: HOURLY,
+  weekHourCounts: WEEK_HOURS,
+  personality: 'night-owls',
+  doubleTextChampion: { sender: 'Rohan', run: 23 },
+  replyCounts: { Aarav: 2100, Meera: 1650, Rohan: 1400, Isha: 1200, Kabir: 700 },
   conversationStarters: { Meera: 412, Aarav: 301, Kabir: 188, Isha: 120 },
   medianReplyTimeSeconds: { Isha: 72, Aarav: 95, Meera: 140, Rohan: 210, Kabir: 480 },
   topEmojis: [

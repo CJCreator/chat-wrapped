@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
-import { findGroupTitle, parseChat } from './parse';
+import { ChatFileError } from './errors';
+import { findGroupTitle, parseChat, parseChatText } from './parse';
 
 const ANDROID_24H = [
   '25/12/23, 18:05 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.',
@@ -168,5 +171,207 @@ describe('findGroupTitle', () => {
   it('falls back to the default title', async () => {
     const msgs = await parseChat(ANDROID_24H);
     expect(findGroupTitle('chat.txt', msgs)).toBe('Your Group Chat');
+  });
+});
+
+function fixture(name: string): string {
+  return readFileSync(fileURLToPath(new URL(`../fixtures/parse/${name}`, import.meta.url)), 'utf8');
+}
+
+const FIXTURES: Array<[string, number]> = [
+  ['android-dmy-24h.txt', 8],
+  ['ios-dmy-24h.txt', 8],
+  ['android-mdy-12h.txt', 10],
+  ['ios-mdy-12h.txt', 10],
+  ['android-hindi-12h.txt', 7],
+  ['iso-24h.txt', 6],
+  ['placeholders.txt', 16],
+  ['tricky-lines.txt', 11],
+];
+
+describe('fixtures drop no lines', () => {
+  it.each(FIXTURES)('%s: every line is a message header or sits inside a message', (name, expected) => {
+    const text = fixture(name);
+    const lineCount = text.replace(/\n$/, '').split('\n').length;
+    const { messages } = parseChatText(text, name);
+    expect(messages).toHaveLength(expected);
+    const used = messages.reduce((sum, m) => sum + 1 + (m.content.match(/\n/g)?.length ?? 0), 0);
+    expect(used).toBe(lineCount);
+  });
+});
+
+describe('header formats', () => {
+  it('reads Hindi AM/PM words and Devanagari digits', async () => {
+    const msgs = await parseChat(fixture('android-hindi-12h.txt'));
+    expect(msgs[1].timestamp).toEqual(new Date(2024, 2, 15, 9, 13));
+    expect(msgs[1].sender).toBe('Asha');
+    expect(msgs[3].timestamp).toEqual(new Date(2024, 2, 15, 13, 5));
+    expect(msgs[4].timestamp).toEqual(new Date(2024, 2, 15, 18, 30));
+    expect(msgs[4].sender).toBe('Asha');
+    expect(msgs[5].timestamp).toEqual(new Date(2024, 2, 16, 0, 0));
+    expect(msgs[5].isSystemMessage).toBe(true);
+    expect(msgs[6].timestamp).toEqual(new Date(2024, 2, 16, 12, 1));
+    expect(msgs[6].content).toBe('दोपहर का खाना\nरात को बात करते हैं');
+    expect(msgs[2].isMediaOmitted).toBe(true);
+  });
+
+  it('reads yyyy-mm-dd and yyyy/mm/dd dates, with or without a comma', async () => {
+    const msgs = await parseChat(fixture('iso-24h.txt'));
+    expect(msgs[1].timestamp).toEqual(new Date(2024, 2, 15, 9, 13));
+    expect(msgs[2].timestamp).toEqual(new Date(2024, 2, 16, 18, 5, 30));
+    expect(msgs[3].timestamp).toEqual(new Date(2024, 2, 16, 18, 6));
+    expect(msgs[4].isSystemMessage).toBe(true);
+    expect(msgs[5].sender).toBe('Kabir');
+  });
+
+  it('treats a line with an impossible date as a continuation, not a new message', async () => {
+    const msgs = await parseChat(fixture('tricky-lines.txt'));
+    const meera = msgs.find((m) => m.sender === 'Meera' && m.content.startsWith('the date'));
+    expect(meera?.content).toContain('31/02/24, 10:00 - Asha: this line has an impossible date');
+    expect(msgs.some((m) => m.content === 'this line has an impossible date')).toBe(false);
+  });
+
+  it('accepts 29 Feb only in a leap year', async () => {
+    const msgs = await parseChat(['29/02/24, 10:00 - Asha: leap day', '29/02/23, 10:00 - Asha: not a day'].join('\n'));
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].timestamp).toEqual(new Date(2024, 1, 29, 10, 0));
+    expect(msgs[0].content).toContain('not a day');
+  });
+
+  it('decides the date order per line when a number cannot be a month', async () => {
+    const msgs = await parseChat(fixture('tricky-lines.txt'));
+    const byText = (t: string) => msgs.find((m) => m.content.startsWith(t))!;
+    expect(byText('day first because 13').timestamp).toEqual(new Date(2024, 2, 13, 9, 20));
+    expect(byText('ambiguous so day first').timestamp).toEqual(new Date(2024, 3, 3, 10, 0));
+    expect(byText('month first on this line').timestamp).toEqual(new Date(2024, 3, 13, 11, 0));
+  });
+
+  it('handles CRLF and lone CR line endings', async () => {
+    const crlf = await parseChat('25/12/23, 18:05 - Asha: one\r\n25/12/23, 18:06 - Ravi: two\r\nmore\r\n');
+    expect(crlf.map((m) => m.content)).toEqual(['one', 'two\nmore']);
+    const cr = await parseChat('25/12/23, 18:05 - Asha: one\r25/12/23, 18:06 - Ravi: two');
+    expect(cr.map((m) => m.content)).toEqual(['one', 'two']);
+  });
+});
+
+describe('cleaning', () => {
+  it('keeps the zero-width joiner and non-joiner so emoji and Indic text stay whole', async () => {
+    const content = '👩‍💻 coding क्‍ष and ‌ok';
+    const msgs = await parseChat(`25/12/23, 18:05 - Asha: ${content}`);
+    expect(msgs[0].content).toBe(content);
+    expect([...new Intl.Segmenter().segment(msgs[0].content.slice(0, 5))]).toHaveLength(1);
+  });
+});
+
+describe('placeholders and system lines', () => {
+  it('tags every placeholder kind as media omitted', async () => {
+    const msgs = await parseChat(fixture('placeholders.txt'));
+    expect(msgs.map((m) => m.isMediaOmitted)).toEqual([
+      true, true, true, true, true, true, true, true, false, false, false, false, false, false, true, false,
+    ]);
+    expect(msgs[4].content).toBe('POLL: Lunch?\nOPTION: Pizza (3 votes)\nOPTION: Dosa (5 votes)');
+  });
+
+  it('marks missed calls and deleted messages as system lines', async () => {
+    const msgs = await parseChat(fixture('placeholders.txt'));
+    expect(msgs.slice(8, 11).every((m) => m.isSystemMessage && !m.isMediaOmitted)).toBe(true);
+    expect(msgs.slice(12, 14).every((m) => m.isSystemMessage)).toBe(true);
+    expect(msgs[15].isSystemMessage).toBe(false);
+  });
+
+  it('strips the edited suffix, with or without the hidden mark', async () => {
+    const msgs = await parseChat(
+      ['25/12/23, 18:05 - Asha: fixed typo <This message was edited>', '25/12/23, 18:06 - Asha: again ‎<This message was edited>'].join('\n'),
+    );
+    expect(msgs.map((m) => m.content)).toEqual(['fixed typo', 'again']);
+  });
+
+  it('splits "Dr: Ravi: hi" at the longest prefix a person always uses', async () => {
+    const msgs = await parseChat(fixture('tricky-lines.txt'));
+    const dr = msgs.filter((m) => m.sender === 'Dr: Ravi');
+    expect(dr.map((m) => m.content)).toEqual(['hello team', 'second message', 'third message']);
+    const note = msgs.find((m) => m.content.startsWith('note:'));
+    expect(note?.sender).toBe('Asha');
+    expect(note?.content).toBe('note: buy milk');
+  });
+
+  it('keeps a user message that mentions end-to-end encryption', async () => {
+    const msgs = await parseChat(fixture('tricky-lines.txt'));
+    const m = msgs.find((x) => x.content.startsWith('Messages and calls are end-to-end encrypted, right?'));
+    expect(m?.sender).toBe('Asha');
+    expect(m?.isSystemMessage).toBe(false);
+    expect(msgs[0].isSystemMessage).toBe(true);
+  });
+
+  it('glues a sender-less dated line that goes back in time onto the previous message', async () => {
+    const msgs = await parseChat(fixture('tricky-lines.txt'));
+    const ok = msgs.find((m) => m.sender === 'Ravi');
+    expect(ok?.content).toBe('ok\n15/03/24, 09:10 - an old timestamp pasted without a sender');
+  });
+
+  it('keeps an unknown sender-less dated line as a system line when time moves forward', async () => {
+    const msgs = await parseChat('25/12/23, 18:05 - Asha: hi\n25/12/23, 18:06 - something unknown happened');
+    expect(msgs).toHaveLength(2);
+    expect(msgs[1].isSystemMessage).toBe(true);
+  });
+
+  it('treats an iOS group system line (hidden mark after the group name) as a system line', () => {
+    const text = [
+      '[15/03/24, 09:12:00] Family: ‎Messages and calls are end-to-end encrypted. No one outside of this chat can read them.',
+      '[15/03/24, 09:13:00] Family: ‎Ravi added Meera',
+      '[15/03/24, 09:14:00] Asha: ‎image omitted',
+      '[15/03/24, 09:15:00] Asha: I added you to the sheet',
+    ].join('\n');
+    const { messages, groupTitle } = parseChatText(text, 'chat.txt');
+    expect(messages.map((m) => m.isSystemMessage)).toEqual([true, true, false, false]);
+    expect(messages[1].content).toBe('Ravi added Meera');
+    expect(messages[2].isMediaOmitted).toBe(true);
+    expect(groupTitle).toBe('Family');
+  });
+});
+
+describe('parseChatText', () => {
+  it('throws not-chat when no line has a date', () => {
+    expect(() => parseChatText('hello world\nthis is not a chat', 'x.txt')).toThrow(ChatFileError);
+    expect(() => parseChatText('hello world', 'x.txt')).toThrow(expect.objectContaining({ code: 'not-chat' }));
+  });
+
+  it('reads the title from the file name first', () => {
+    const text = '25/12/23, 18:06 - Asha changed the subject from "A" to "B"\n25/12/23, 18:07 - Asha: hi';
+    expect(parseChatText(text, 'WhatsApp Chat with Office Gang.zip').groupTitle).toBe('Office Gang');
+    expect(parseChatText(text, 'chat.txt').groupTitle).toBe('B');
+  });
+
+  it('still finds the rename line when it falls before the newest 100,000 messages', () => {
+    const lines = ['25/12/23, 18:06 - Asha changed the group name to "Old Gang"'];
+    for (let i = 0; i < 100_001; i++) lines.push('26/12/23, 18:06 - Asha: hi');
+    const { messages, groupTitle, totalFound } = parseChatText(lines.join('\n'), 'chat.txt');
+    expect(totalFound).toBe(100_002);
+    expect(messages).toHaveLength(100_000);
+    expect(messages.some((m) => m.isSystemMessage)).toBe(false);
+    expect(groupTitle).toBe('Old Gang');
+  });
+
+  it('reports a message count before it reaches 100%', () => {
+    const lines = Array.from({ length: 5000 }, (_, i) => `25/12/23, 18:05 - Asha: msg ${i}`);
+    const seen: Array<{ pct: number; count: number }> = [];
+    parseChatText(lines.join('\n'), 'chat.txt', (p) => seen.push(p));
+    expect(seen[seen.length - 1]).toEqual({ pct: 100, count: 5000 });
+    expect(seen.some((p) => p.pct < 100 && p.count > 0)).toBe(true);
+    const pcts = seen.map((p) => p.pct);
+    expect(pcts).toEqual([...pcts].sort((a, b) => a - b));
+  });
+
+  it('never moves the count backwards, never exceeds the cap, and ends on the kept count', () => {
+    const lines = Array.from({ length: 120_000 }, (_, i) => `25/12/23, 18:05 - Asha: msg ${i}`);
+    const seen: Array<{ pct: number; count: number }> = [];
+    const { messages } = parseChatText(lines.join('\n'), 'chat.txt', (p) => seen.push(p));
+    for (let i = 1; i < seen.length; i++) {
+      expect(seen[i].pct).toBeGreaterThanOrEqual(seen[i - 1].pct);
+      expect(seen[i].count).toBeGreaterThanOrEqual(seen[i - 1].count);
+    }
+    expect(Math.max(...seen.map((p) => p.count))).toBe(100_000);
+    expect(seen[seen.length - 1]).toEqual({ pct: 100, count: messages.length });
+    expect(messages).toHaveLength(100_000);
   });
 });

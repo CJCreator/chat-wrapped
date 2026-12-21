@@ -1,20 +1,21 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { FileText, Info, MoreVertical, Share, Share2, X, type LucideIcon } from 'lucide-react';
+import { nf } from '@/lib/format';
 
 type Platform = 'ios' | 'android';
 
-const STEPS: Record<Platform, { title: string; hint: string }[]> = {
+const STEPS: Record<Platform, { title: string; hint: string; Icon: LucideIcon }[]> = {
   ios: [
-    { title: 'Open the chat', hint: 'Tap the group or contact name at the top.' },
-    { title: 'Tap Export Chat', hint: 'Scroll down in the info screen and tap Export Chat.' },
-    { title: 'Choose Without Media', hint: 'Save to Files, or share it straight to this browser.' },
+    { title: 'Open the chat', hint: 'Tap the group or contact name at the top.', Icon: Info },
+    { title: 'Tap Export Chat', hint: 'Scroll down in the info screen and tap Export Chat.', Icon: Share },
+    { title: 'Choose Without Media', hint: 'Save to Files, or share it straight to this browser.', Icon: FileText },
   ],
   android: [
-    { title: 'Open the chat', hint: 'Tap the three dots at the top right.' },
-    { title: 'Tap More, then Export chat', hint: 'Find it under More in the menu.' },
-    { title: 'Choose Without media', hint: 'Save the file to your phone, then drop it here.' },
+    { title: 'Open the chat', hint: 'Tap the three dots at the top right.', Icon: MoreVertical },
+    { title: 'Tap More, then Export chat', hint: 'Find it under More in the menu.', Icon: Share2 },
+    { title: 'Choose Without media', hint: 'Save the file to your phone, then drop it here.', Icon: FileText },
   ],
 };
 
@@ -56,7 +57,7 @@ export function ExportGuideModal({ open, onClose }: { open: boolean; onClose: ()
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full p-1 text-mut hover:text-ink"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-mut hover:text-ink"
           >
             <X size={20} />
           </button>
@@ -70,7 +71,7 @@ export function ExportGuideModal({ open, onClose }: { open: boolean; onClose: ()
               role="tab"
               aria-selected={tab === p}
               onClick={() => setTab(p)}
-              className={`flex-1 rounded-[10px] px-4 py-2 text-sm font-semibold ${
+              className={`min-h-11 flex-1 rounded-[10px] px-4 text-sm font-semibold ${
                 tab === p ? 'bg-green text-bg' : 'text-mut hover:text-ink'
               }`}
             >
@@ -89,22 +90,19 @@ export function ExportGuideModal({ open, onClose }: { open: boolean; onClose: ()
                 <div className="font-semibold text-ink">{s.title}</div>
                 <div className="text-sm text-mut">{s.hint}</div>
               </div>
-              <div
-                aria-hidden="true"
-                className="hidden h-14 w-10 shrink-0 rounded-lg border border-dashed border-line sm:block"
-              />
+              <s.Icon size={28} aria-hidden="true" className="shrink-0 text-green" />
             </li>
           ))}
         </ol>
 
         <div className="mt-5 rounded-[18px] border border-yellow/30 bg-yellow/10 p-4 text-sm text-yellow">
-          WhatsApp exports stop at about 40,000 messages without media. We read up to the newest 100,000.
+          WhatsApp exports stop at about 40,000 messages without media. We read up to the newest {nf(100000)}.
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="mt-6 w-full rounded-[14px] bg-green px-6 py-3.5 font-semibold text-bg"
+          className="mt-6 min-h-11 w-full rounded-[14px] bg-green px-6 py-3.5 font-semibold text-bg"
         >
           Got it
         </button>

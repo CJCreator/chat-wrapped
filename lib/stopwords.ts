@@ -15,6 +15,7 @@ export const englishStopwords = new Set<string>([
   'think', 'make', 'want', 'see', 'one', 'may', 'might', 'must', 'shall',
   'really', 'still', 'even', 'much', 'many', 'every', 'something', 'anything', 'nothing',
   'someone', 'everyone', 'way', 'back', 'well', 'good', 'gonna', 'wanna',
+  'omitted', 'media', 'deleted', 'edited', 'null', 'message',
 ]);
 
 export const hinglishStopwords = new Set<string>([

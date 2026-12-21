@@ -1,5 +1,7 @@
 'use client';
 
+import { nf } from '@/lib/format';
+
 export function ProgressCard({
   pct,
   count,
@@ -18,14 +20,15 @@ export function ProgressCard({
     >
       <span className="inline-flex w-fit items-center gap-2 rounded-full bg-elev px-3 py-1 text-xs font-semibold text-mut">
         <span className="h-2 w-2 rounded-full bg-green" />
-        Web Worker
+        On this device
       </span>
       <div className="font-display text-6xl font-bold tracking-tight text-green">{safe}%</div>
       <p className="text-base font-semibold text-ink">
-        Parsing {count.toLocaleString('en-IN')} messages locally... {safe}%
+        {count > 0 ? `Reading ${nf(count)} messages…` : 'Opening your chat…'}
       </p>
       <div
         role="progressbar"
+        aria-label="Reading progress"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={safe}
@@ -41,7 +44,7 @@ export function ProgressCard({
       <button
         type="button"
         onClick={onCancel}
-        className="w-fit text-sm font-semibold text-mut underline underline-offset-4 hover:text-ink"
+        className="inline-flex min-h-11 w-fit items-center px-3 text-sm font-semibold text-mut underline underline-offset-4 hover:text-ink"
       >
         Cancel
       </button>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WrapOptions } from '@/types/chat';
 import { applyAnonymization } from './anonymize';
+import { ERROR_COPY } from './errors';
 import { sampleStats } from './sample';
 import type { AnonymizeMode, ChatStatsView, DateRange, WorkerIn, WorkerOut } from './types';
 
@@ -16,33 +17,46 @@ export function useWrapped() {
   const [count, setCount] = useState(0);
   const [stats, setStats] = useState<ChatStatsView | null>(null);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const [version, setVersion] = useState(0);
   const workerRef = useRef<Worker | null>(null);
   const fromSample = useRef(false);
+  const requestId = useRef(0);
+
+  const showStats = useCallback((next: ChatStatsView | null) => {
+    setStats(next);
+    setVersion((v) => v + 1);
+  }, []);
+
+  const fail = useCallback((message: string) => {
+    setError(message);
+    setPending(false);
+    setStatus('error');
+  }, []);
 
   const startWorker = useCallback(() => {
     workerRef.current?.terminate();
     const worker = createWorker();
     worker.onmessage = (event: MessageEvent<WorkerOut>) => {
       const out = event.data;
+      if (out.requestId !== requestId.current) return;
       if (out.type === 'progress') {
         setPct(out.pct);
         setCount(out.count);
       } else if (out.type === 'done') {
-        setStats(out.stats);
+        showStats(out.stats);
         setCount(out.messages);
+        setPending(false);
         setStatus('ready');
       } else {
-        setError(out.message);
-        setStatus('error');
+        fail(out.message);
       }
     };
-    worker.onerror = () => {
-      setError('Something went wrong while reading this file. Please try again.');
-      setStatus('error');
-    };
+    worker.onmessageerror = () => fail(ERROR_COPY.unknown);
+    worker.onerror = () => fail(ERROR_COPY.unknown);
     workerRef.current = worker;
     return worker;
-  }, []);
+  }, [fail, showStats]);
 
   useEffect(() => {
     startWorker();
@@ -54,9 +68,11 @@ export function useWrapped() {
     setPct(0);
     setCount(0);
     setError('');
+    setPending(false);
     setStatus('parsing');
     workerRef.current?.postMessage({
       type: 'parse',
+      requestId: ++requestId.current,
       file,
       range: options.dateRange,
       anonymizeMode: options.anonymizeMode,
@@ -66,31 +82,37 @@ export function useWrapped() {
   const loadSample = useCallback((options: WrapOptions) => {
     fromSample.current = true;
     setError('');
-    setStats(applyAnonymization(sampleStats, options.anonymizeMode));
+    setPending(false);
+    showStats(applyAnonymization(sampleStats, options.anonymizeMode));
     setStatus('ready');
-  }, []);
+  }, [showStats]);
 
   const setRange = useCallback((range: DateRange) => {
-    if (!fromSample.current) workerRef.current?.postMessage({ type: 'range', range } satisfies WorkerIn);
+    if (fromSample.current) return;
+    setPending(true);
+    workerRef.current?.postMessage({ type: 'range', requestId: ++requestId.current, range } satisfies WorkerIn);
   }, []);
 
   const setAnonymize = useCallback((mode: AnonymizeMode) => {
-    if (fromSample.current) setStats(applyAnonymization(sampleStats, mode));
-    else workerRef.current?.postMessage({ type: 'anonymize', mode } satisfies WorkerIn);
-  }, []);
+    if (fromSample.current) {
+      showStats(applyAnonymization(sampleStats, mode));
+      return;
+    }
+    setPending(true);
+    workerRef.current?.postMessage({ type: 'anonymize', requestId: ++requestId.current, mode } satisfies WorkerIn);
+  }, [showStats]);
 
-  const cancel = useCallback(() => {
+  const reset = useCallback(() => {
     startWorker();
+    requestId.current += 1;
+    fromSample.current = false;
+    setStats(null);
+    setError('');
+    setPending(false);
     setPct(0);
     setCount(0);
     setStatus('idle');
   }, [startWorker]);
 
-  const reset = useCallback(() => {
-    setStats(null);
-    setError('');
-    setStatus('idle');
-  }, []);
-
-  return { status, pct, count, stats, error, loadFile, loadSample, setRange, setAnonymize, cancel, reset };
+  return { status, pct, count, stats, error, pending, version, loadFile, loadSample, setRange, setAnonymize, cancel: reset, reset };
 }

@@ -18,6 +18,23 @@
     "Ravi": 8,
     "Meera": 5
   },
+  "conversationStarters": {
+    "Asha": 4,
+    "Ravi": 4,
+    "Meera": 3
+  },
+  "medianReplyTimeSeconds": {
+    "Asha": 900,
+    "Ravi": 840,
+    "Meera": 7980
+  },
+  "replyCounts": {
+    "Asha": 12,
+    "Ravi": 12,
+    "Meera": 10
+  },
+  "doubleTextChampion": null,
+  "personality": null,
   "longestSilence": {
     "durationHours": 80.83,
     "durationMinutes": 4850,

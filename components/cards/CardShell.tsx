@@ -1,5 +1,6 @@
 import type { CardFormat } from '@/lib/types';
 import { CARD_W, POST_H, STORY_H } from '@/lib/format';
+import { SITE_HOST } from '@/lib/site';
 
 export type Accent = 'a1' | 'a2' | 'a3'; // green, purple, yellow (theme-swappable)
 
@@ -21,8 +22,13 @@ export function CardShell({ id, eyebrow, accent, headline, format = 'post', chil
         <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: `var(--c-${accent}-ink)` }}>{eyebrow}</span>
       </div>
       <h2 className="font-display text-[30px] leading-[1.05] tracking-[-0.01em]">{headline}</h2>
-      <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${story ? 'justify-evenly gap-5' : 'gap-3.5'}`}>{children}</div>
-      <p className="text-center text-[11px] text-[color:var(--c-faint)]">WhatsApp Chat Wrapped • 100% Local</p>
+      <div data-card-body className={`flex min-h-0 flex-1 flex-col overflow-hidden ${story ? 'justify-evenly gap-5' : 'gap-3.5'}`}>{children}</div>
+      <div data-card-stamp className="box-border flex h-4 shrink-0 items-center justify-between gap-2 border-t border-[var(--c-line)] leading-none">
+        <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--c-mut)]">Chat Wrapped ’26</span>
+        {SITE_HOST
+          ? <span className="font-display truncate text-[12px] text-[color:var(--c-a1-ink)]">{SITE_HOST}</span>
+          : <span className="truncate text-[12px] text-[color:var(--c-faint)]">100% on-device</span>}
+      </div>
     </div>
   );
 }

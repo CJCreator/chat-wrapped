@@ -12,9 +12,13 @@
   --color-ink: #E9EDEF;
   --color-mut: #8696A0;
   --color-faint: #53656F;
+  --radius-card: 28px;
+}
+
+/* Inline so the font variables (set on <html> by next/font) resolve where they are used. */
+@theme inline {
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui;
-  --radius-card: 28px;
 }
 
 /* Cards read these so themes swap per card. Mirrors lib/theme.ts: change both together. Dark is the default. */

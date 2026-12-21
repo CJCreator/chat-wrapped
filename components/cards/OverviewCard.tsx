@@ -1,17 +1,42 @@
-import type { CardProps } from '@/lib/types';
+import type { CardProps, ChatPersonality } from '@/lib/types';
 import { fitSize, nf } from '@/lib/format';
-import { CardShell, Pill } from './CardShell';
+import { CardShell, Empty, Pill } from './CardShell';
+
+const PERSONALITY: Record<ChatPersonality, string> = {
+  'night-owls': 'Night owls 🦉',
+  'early-birds': 'Early birds 🐦',
+  'media-lovers': 'Meme machine 📸',
+  revivers: 'Comeback kings 🔁',
+  'all-rounders': 'All-rounders ✨',
+};
+
+const headlineFor = (total: number) => (total < 300 ? 'Short and sweet.' : total < 2000 ? 'We kept it going.' : 'We talked... a lot.');
 
 export function OverviewCard({ stats: s, format }: CardProps) {
   const total = nf(s.totalMessages);
   return (
-    <CardShell id="card-1" eyebrow="01 · The Overview" accent="a1" headline="We talked... a lot." format={format}>
-      <div className="flex"><span dir="auto" className="inline-block max-w-full truncate rounded-[10px] bg-[var(--c-elev)] px-3 py-[7px] text-[13px] font-semibold">👥 {s.groupTitle}</span></div>
-      <div className="whitespace-nowrap font-display leading-none tracking-[-0.04em] text-[color:var(--c-a1-ink)]" style={{ fontSize: fitSize(total, 344, 96, 40) }}>{total}</div>
-      <div className="text-lg font-medium text-[color:var(--c-mut)]">messages sent</div>
+    <CardShell id="card-1" eyebrow="01 · The Overview" accent="a1" headline={headlineFor(s.totalMessages)} format={format}>
+      {s.totalMessages > 0 ? (
+        <div data-kinetic className="flex flex-col gap-3.5">
+          <div className="flex justify-center py-1.5">
+            <span
+              dir="auto"
+              className="block max-w-[92%] -rotate-2 truncate rounded-[10px] bg-[var(--c-a1)] px-3.5 py-[7px] text-[13px] font-bold text-[color:var(--c-on-a1)]"
+            >💬 {s.groupTitle}</span>
+          </div>
+          <div className="whitespace-nowrap font-display leading-none tracking-[-0.04em] text-[color:var(--c-a1-ink)]" style={{ fontSize: fitSize(total, 344, 88, 40) }}>{total}</div>
+          <div className="flex flex-col gap-1 leading-none">
+            <span className="font-display text-[28px] tracking-[-0.01em]">messages</span>
+            <span className="font-display text-lg text-[color:var(--c-mut)]">sent</span>
+          </div>
+        </div>
+      ) : (
+        <div data-kinetic><Empty>No messages in this range yet. Try All time.</Empty></div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Pill tone="yellow">📅 {nf(s.activeDays)} active days</Pill>
+        <Pill tone="yellow">📅 {nf(s.activeDays)} active {s.activeDays === 1 ? 'day' : 'days'}</Pill>
         <Pill>{nf(s.memberCount)} {s.memberCount === 1 ? 'member' : 'members'}</Pill>
+        {s.personality && <Pill tone="green">{PERSONALITY[s.personality]}</Pill>}
       </div>
     </CardShell>
   );

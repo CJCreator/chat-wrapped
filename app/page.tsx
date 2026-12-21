@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ExportGuideModal, LandingHero, ProgressCard } from '@/components/landing';
 import { ResultsView } from '@/components/results/ResultsView';
 import { useWrapped } from '@/lib/useWrapped';
@@ -18,7 +18,11 @@ export default function Page() {
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [guideOpen, setGuideOpen] = useState(false);
 
-  const onOptionsChange = (next: WrapOptions) => {
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [wrapped.status]);
+
+  const onOptionsChange =(next: WrapOptions) => {
     if (next.dateRange !== options.dateRange) wrapped.setRange(next.dateRange);
     if (next.anonymizeMode !== options.anonymizeMode) wrapped.setAnonymize(next.anonymizeMode);
     setOptions(next);
@@ -60,6 +64,8 @@ export default function Page() {
           options={options}
           onOptionsChange={onOptionsChange}
           onBack={wrapped.reset}
+          pending={wrapped.pending}
+          version={wrapped.version}
         />
       )}
       <ExportGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />

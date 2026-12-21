@@ -1,145 +1,370 @@
-import JSZip from 'jszip';
-import type { ChatMessage } from './types';
+import { ChatFileError } from './errors';
+import { readChatFile } from './readFile';
+import type { ChatMessage, ParsedChat, ParseProgress } from './types';
 
 const MAX_MESSAGES = 100_000;
 const DEFAULT_TITLE = 'Your Group Chat';
+/** The first pass (sniffing) takes this share of the progress bar; the second pass takes the rest. */
+const SNIFF_SHARE = 30;
+const MAX_PREFIX_LENGTH = 64;
+const MAX_PREFIX_ENTRIES = 20_000;
 
-const HIDDEN_CHARS = /[‎‏‪-‮​-‍﻿]/g;
-const ODD_SPACES = /[  ]/g;
+// LRM/RLM, bidi embeds and isolates, zero-width space, BOM. ZWNJ (U+200C) and ZWJ (U+200D) are kept: emoji and Indic scripts need them.
+const HIDDEN_CHARS = /[‎‏‪-‮⁦-⁩​﻿]/g;
+const LRM_AFTER_COLON = /: ‎/;
 
-const DATE = String.raw`(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})`;
-const TIME = String.raw`(\d{1,2})[:.](\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?`;
-const ANDROID_LINE = new RegExp(String.raw`^${DATE},?\s+${TIME}\s+-\s+(.*)$`, 'i');
+// Digits of the scripts WhatsApp localises timestamps into: Arabic-Indic, Extended Arabic-Indic, Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam.
+const DIGIT_ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66];
+const D = '[0-9\\u0660-\\u0669\\u06f0-\\u06f9\\u0966-\\u096f\\u09e6-\\u09ef\\u0a66-\\u0a6f\\u0ae6-\\u0aef\\u0b66-\\u0b6f\\u0be6-\\u0bef\\u0c66-\\u0c6f\\u0ce6-\\u0cef\\u0d66-\\u0d6f]';
+const DATE = String.raw`(${D}{1,4})[/.\-](${D}{1,2})[/.\-](${D}{1,4})`;
+const MERIDIEM = String.raw`(?:[ap]\.?\s?m\.?|पूर्वाह्न|अपराह्न)`;
+const TIME = String.raw`(${D}{1,2})[:.](${D}{2})(?::(${D}{2}))?\s*(${MERIDIEM})?`;
+const ANDROID_LINE = new RegExp(String.raw`^${DATE},?\s+${TIME}\s+[-–]\s+(.*)$`, 'i');
 const IOS_LINE = new RegExp(String.raw`^\[${DATE},?\s+${TIME}\]\s*(.*)$`, 'i');
+const PM_MERIDIEM = /^(?:p|अ)/i;
 
-const SYSTEM_PATTERNS = [
-  /end-to-end encrypted/i,
-  /^[^:]+ (?:joined|left)(?: using this group's invite link| via .*)?$/i,
-  /^[^:]+ (?:added|removed) .+$/i,
-  /^[^:]+ changed (?:this group's icon|the group icon|the group name|the subject|the group description|their phone number)/i,
-  /^[^:]+ (?:created group|deleted this group's icon)/i,
-  /^[^:]+ (?:joined using|was added|were added|is now an admin|are now an admin)/i,
-  /^You (?:were added|were removed|left)/i,
+const SYSTEM_SOURCES = [
+  String.raw`^Messages and calls are end-to-end encrypted`,
+  String.raw`^Messages to this (?:group|chat) are now secured`,
+  String.raw`^[^:]+ (?:joined|left)(?: using this group's invite link| via .*)?$`,
+  String.raw`^[^:]+ (?:added|removed) .+$`,
+  String.raw`^[^:]+ changed (?:this group's icon|the group icon|the group name|the subject|the group description|their phone number)`,
+  String.raw`^[^:]+ (?:created group|deleted this group's icon)`,
+  String.raw`^[^:]+ (?:joined using|was added|were added|is now an admin|are now an admin)`,
+  String.raw`^You (?:were added|were removed|left)`,
+  String.raw`^[^:]*\bsecurity code\b`,
+  String.raw`^[^:]*\bdisappearing messages\b`,
+  String.raw`^[^:]+ pinned a message`,
+  String.raw`^You (?:blocked|unblocked) this contact`,
+  String.raw`^This chat is with a business account`,
 ];
-const DELETED_PATTERN = /^(?:This message was deleted|You deleted this message)\.?$/i;
-const MEDIA_PATTERN =
-  /^(?:<media omitted>|(?:image|sticker|video|audio|gif|document|contact card|voice call|video call)(?:\s\S+)? omitted)$/i;
-const LINK_PATTERN = /https?:\/\//i;
+const SYSTEM = new RegExp(SYSTEM_SOURCES.join('|'), 'i');
 
-interface RawEntry {
+const DELETED = /^(?:This message was deleted|You deleted this message|यह मैसेज हटा दिया गया|आपने यह मैसेज हटा दिया)[.।]?$/i;
+const MISSED_CALL = /^Missed (?:group )?(?:voice|video) call$/i;
+const EDITED_SUFFIX = /\s*<This message was edited>$/;
+const OMITTED = /^(?:<media omitted>|(?:image|sticker|video|audio|gif|document|contact card|voice call|video call)(?:\s\S+)? omitted)$/i;
+const ANGLE_PLACEHOLDER = /^<[^<>\n]{1,60}>$/;
+const WAITING = /^Waiting for this message/i;
+const LOCATION = /^(?:location: https?:\/\/maps\.google\.com\/|live location shared)/i;
+const LINK = /https?:\/\//i;
+const RENAMES = [/changed the subject from ".*" to "(.+)"$/i, /changed the (?:group name|subject) to "?(.+?)"?$/i];
+const FILE_NAME_TITLE = /WhatsApp Chat (?:with|-) (.+?)(?:\.(?:zip|txt))?$/i;
+
+interface Header {
   a: number;
   b: number;
-  year: number;
+  c: number;
+  yearFirst: boolean;
+  yearDigits: number;
   hour: number;
   minute: number;
   second: number;
+  meridiem: string;
+  rest: string;
+}
+
+interface Pending {
+  ts: Date | null;
   sender: string;
   text: string;
-  hasDate: boolean;
 }
 
-function parseHeader(line: string): RawEntry | null {
-  const match = ANDROID_LINE.exec(line) ?? IOS_LINE.exec(line);
-  if (!match) return null;
-  const [, d1, d2, d3, hh, mm, ss, meridiem, rest] = match;
-  const year = d3.length === 2 ? 2000 + Number(d3) : Number(d3);
-  let hour = Number(hh);
-  if (meridiem) {
-    const pm = meridiem.toLowerCase().startsWith('p');
-    hour = (hour % 12) + (pm ? 12 : 0);
+function toNumber(digits: string): number {
+  if (/^[0-9]+$/.test(digits)) return Number(digits);
+  let n = 0;
+  for (const ch of digits) {
+    const code = ch.charCodeAt(0);
+    const zero = DIGIT_ZEROS.find((z) => code >= z && code < z + 10) ?? 48;
+    n = n * 10 + (code - zero);
   }
-  const split = rest.indexOf(': ');
-  const isSender = split > 0 && !SYSTEM_PATTERNS.some((p) => p.test(rest));
+  return n;
+}
+
+function matchHeader(line: string): Header | null {
+  const first = line.charCodeAt(0);
+  if (!(first === 91 || (first >= 48 && first <= 57) || first >= 0x660)) return null;
+  const m = ANDROID_LINE.exec(line) ?? IOS_LINE.exec(line);
+  if (!m) return null;
+  const meridiem = m[7] ?? '';
+  const hour = toNumber(m[4]);
+  const minute = toNumber(m[5]);
+  const second = m[6] ? toNumber(m[6]) : 0;
+  if (minute > 59 || second > 59) return null;
+  if (meridiem ? hour < 1 || hour > 12 : hour > 23) return null;
+  const yearFirst = m[1].length === 4;
+  if (yearFirst ? m[3].length > 2 : m[3].length !== 2 && m[3].length !== 4) return null;
+  if (!yearFirst && m[1].length > 2) return null;
   return {
-    a: Number(d1),
-    b: Number(d2),
-    year,
+    a: toNumber(m[1]),
+    b: toNumber(m[2]),
+    c: toNumber(m[3]),
+    yearFirst,
+    yearDigits: m[3].length,
     hour,
-    minute: Number(mm),
-    second: ss ? Number(ss) : 0,
-    sender: isSender ? rest.slice(0, split) : '',
-    text: isSender ? rest.slice(split + 2) : rest,
-    hasDate: true,
+    minute,
+    second,
+    meridiem,
+    rest: m[8],
   };
 }
 
-function isDayFirst(entries: RawEntry[]): boolean {
+function daysInMonth(month: number, year: number): number {
+  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+  return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
+}
+
+/** Real calendar date or null. The first number decides day-first when it is over 12, the second decides month-first, else the file default applies. */
+function toDate(h: Header, dayFirstDefault: boolean): Date | null {
+  let year: number;
+  let month: number;
+  let day: number;
+  if (h.yearFirst) {
+    year = h.a;
+    month = h.b;
+    day = h.c;
+  } else {
+    year = h.yearDigits === 2 ? 2000 + h.c : h.c;
+    const dayFirst = h.a > 12 ? true : h.b > 12 ? false : dayFirstDefault;
+    day = dayFirst ? h.a : h.b;
+    month = dayFirst ? h.b : h.a;
+  }
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(month, year)) return null;
+  const hour = h.meridiem ? (h.hour % 12) + (PM_MERIDIEM.test(h.meridiem) ? 12 : 0) : h.hour;
+  return new Date(year, month - 1, day, hour, h.minute, h.second);
+}
+
+/** Calls visit(line, endOffset) for each line. Handles \n, \r\n and \r without copying the text. */
+function eachLine(text: string, visit: (line: string, end: number) => void): void {
+  const length = text.length;
+  let pos = 0;
+  let nl = -1;
+  let cr = -1;
+  while (pos < length) {
+    if (nl < pos) {
+      nl = text.indexOf('\n', pos);
+      if (nl < 0) nl = length;
+    }
+    if (cr < pos) {
+      cr = text.indexOf('\r', pos);
+      if (cr < 0) cr = length;
+    }
+    const end = nl < cr ? nl : cr;
+    visit(text.slice(pos, end), end);
+    pos = end + 1;
+    if (end === cr && text.charCodeAt(pos) === 10) pos++;
+  }
+}
+
+/** Text before each ": " in the line, shortest first, at most three. */
+function senderCandidates(rest: string): string[] {
+  const out: string[] = [];
+  let at = rest.indexOf(': ');
+  while (at > 0 && out.length < 3) {
+    out.push(rest.slice(0, at));
+    at = rest.indexOf(': ', at + 2);
+  }
+  return out;
+}
+
+function renamedTo(content: string): string | null {
+  for (const pattern of RENAMES) {
+    const m = pattern.exec(content);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+function titleFromFileName(fileName: string): string | null {
+  const m = FILE_NAME_TITLE.exec(fileName.replace(/^.*[\\/]/, ''));
+  return m ? m[1].trim() : null;
+}
+
+function isPlaceholder(text: string): boolean {
+  return (
+    ANGLE_PLACEHOLDER.test(text) ||
+    OMITTED.test(text) ||
+    text === 'null' ||
+    WAITING.test(text) ||
+    text.startsWith('POLL:') ||
+    LOCATION.test(text) ||
+    text.endsWith('(file attached)')
+  );
+}
+
+interface Sniff {
+  dayFirst: boolean;
+  headers: number;
+  prefixCounts: Map<string, number>;
+}
+
+/** Pass 1: stores counts only. Date-order votes and how often each "name:" prefix starts a message. */
+function sniff(text: string, report: (pct: number, count: number) => void): Sniff {
   let firstOver12 = false;
   let secondOver12 = false;
-  for (const e of entries) {
-    if (!e.hasDate) continue;
-    if (e.a > 12) firstOver12 = true;
-    if (e.b > 12) secondOver12 = true;
-  }
-  return firstOver12 || !secondOver12;
+  let headers = 0;
+  const prefixCounts = new Map<string, number>();
+  const total = text.length || 1;
+  eachLine(text, (raw, end) => {
+    const h = matchHeader(raw.replace(HIDDEN_CHARS, ''));
+    if (h) {
+      headers++;
+      if (!h.yearFirst && !(h.a > 12 && h.b > 12)) {
+        if (h.a > 12) firstOver12 = true;
+        if (h.b > 12) secondOver12 = true;
+      }
+      if (!SYSTEM.test(h.rest)) {
+        for (const prefix of senderCandidates(h.rest)) {
+          if (prefix.length > MAX_PREFIX_LENGTH) break;
+          const n = prefixCounts.get(prefix);
+          if (n !== undefined) prefixCounts.set(prefix, n + 1);
+          else if (prefixCounts.size < MAX_PREFIX_ENTRIES) prefixCounts.set(prefix, 1);
+        }
+      }
+    }
+    report((SNIFF_SHARE * end) / total, Math.min(headers, MAX_MESSAGES));
+  });
+  return { dayFirst: firstOver12 || !secondOver12, headers, prefixCounts };
 }
 
-function toMessage(e: RawEntry, dayFirst: boolean, fallback: Date): ChatMessage {
-  const text = e.text.replace(/\s+$/, '');
-  const timestamp = e.hasDate
-    ? new Date(e.year, (dayFirst ? e.b : e.a) - 1, dayFirst ? e.a : e.b, e.hour, e.minute, e.second)
-    : fallback;
-  const isSystemMessage = !e.sender || DELETED_PATTERN.test(text);
+interface Classified {
+  sender: string;
+  text: string;
+  /** True when the line matched a known system phrase. */
+  system: boolean;
+  /** iOS only: the group name written where a sender would be on a system line. */
+  group: string;
+}
+
+function classify(rest: string, lrmAfterColon: boolean, prefixCounts: Map<string, number>): Classified {
+  if (SYSTEM.test(rest)) return { sender: '', text: rest, system: true, group: '' };
+  const candidates = senderCandidates(rest);
+  if (candidates.length === 0) return { sender: '', text: rest, system: false, group: '' };
+  if (lrmAfterColon) {
+    const body = rest.slice(candidates[0].length + 2);
+    if (SYSTEM.test(body)) return { sender: '', text: body, system: true, group: candidates[0] };
+  }
+  let sender = candidates[0];
+  const base = prefixCounts.get(sender) ?? 1;
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const n = prefixCounts.get(candidates[i]) ?? 0;
+    if (n >= 2 && n >= 0.8 * base) {
+      sender = candidates[i];
+      break;
+    }
+  }
+  return { sender, text: rest.slice(sender.length + 2), system: false, group: '' };
+}
+
+function toMessage(p: Pending, ts: Date): ChatMessage {
+  const content = p.text.trimEnd().replace(EDITED_SUFFIX, '').trimEnd();
+  const isSystemMessage = !p.sender || MISSED_CALL.test(content) || DELETED.test(content);
   return {
     id: '',
-    timestamp,
-    sender: e.sender,
-    content: text,
+    timestamp: ts,
+    sender: p.sender,
+    content,
     isSystemMessage,
-    isMediaOmitted: !isSystemMessage && MEDIA_PATTERN.test(text),
-    containsLink: LINK_PATTERN.test(text),
+    isMediaOmitted: !isSystemMessage && isPlaceholder(content),
+    containsLink: LINK.test(content),
   };
 }
 
-async function readZipText(buffer: ArrayBuffer): Promise<string> {
-  const zip = await JSZip.loadAsync(buffer);
-  const file = Object.values(zip.files).find((f) => !f.dir && /\.txt$/i.test(f.name) && !f.name.startsWith('__MACOSX'));
-  if (!file) throw new Error('No .txt chat file found inside the zip.');
-  return file.async('string');
+/**
+ * Parses a WhatsApp export into messages (newest 100,000 only). Two passes over the text, no copy of it:
+ * pass 1 stores counts, pass 2 builds messages straight into a ring. The group title is read from every line, before the cap.
+ */
+export function parseChatText(text: string, fileName: string, onProgress?: (p: ParseProgress) => void): ParsedChat {
+  let lastPct = -1;
+  const report = (pct: number, count: number, force = false) => {
+    if (!onProgress) return;
+    const whole = Math.min(100, Math.floor(pct));
+    if (!force && whole - lastPct < 2) return;
+    lastPct = whole;
+    onProgress({ pct: whole, count });
+  };
+  report(0, 0, true);
+
+  const { dayFirst, headers, prefixCounts } = sniff(text, report);
+  if (headers === 0) throw new ChatFileError('not-chat');
+
+  const ring: ChatMessage[] = [];
+  let ringStart = 0;
+  let totalFound = 0;
+  let datedFound = 0;
+  let lastRename: string | null = null;
+  let iosGroup: string | null = null;
+  const senders = new Map<string, string>();
+  const total = text.length || 1;
+  /** The count pass 1 already showed stays put through pass 2, so the number never moves backwards. */
+  const found = Math.min(headers, MAX_MESSAGES);
+
+  const commit = (p: Pending, ts: Date) => {
+    const message = toMessage(p, ts);
+    if (message.isSystemMessage) lastRename = renamedTo(message.content) ?? lastRename;
+    if (ring.length < MAX_MESSAGES) ring.push(message);
+    else {
+      ring[ringStart] = message;
+      ringStart = (ringStart + 1) % MAX_MESSAGES;
+    }
+    totalFound++;
+  };
+
+  let current: Pending | null = null;
+  eachLine(text, (raw, end) => {
+    const line = raw.replace(HIDDEN_CHARS, '');
+    const header = matchHeader(line);
+    const ts = header ? toDate(header, dayFirst) : null;
+    if (header && ts) {
+      const info = classify(header.rest, line.length !== raw.length && LRM_AFTER_COLON.test(raw), prefixCounts);
+      const pastedOldStamp = !info.sender && !info.system && current?.ts && ts.getTime() < current.ts.getTime();
+      if (pastedOldStamp && current) current.text += `\n${line}`;
+      else {
+        if (current) commit(current, current.ts ?? ts);
+        if (info.group) iosGroup = info.group;
+        let sender = info.sender;
+        if (sender) sender = senders.get(sender) ?? (senders.set(sender, sender), sender);
+        current = { ts, sender, text: info.text };
+        datedFound++;
+      }
+    } else if (current) current.text += `\n${line}`;
+    else if (line.trim()) current = { ts: null, sender: '', text: line };
+    report(SNIFF_SHARE + ((100 - SNIFF_SHARE) * end) / total, found);
+  });
+  const last = current as Pending | null;
+  if (last?.ts) commit(last, last.ts);
+
+  if (datedFound === 0) throw new ChatFileError('not-chat');
+
+  const messages = ringStart === 0 ? ring : ring.slice(ringStart).concat(ring.slice(0, ringStart));
+  messages.forEach((m, index) => {
+    m.id = String(index);
+  });
+  report(100, messages.length, true);
+
+  return {
+    messages,
+    groupTitle: titleFromFileName(fileName) ?? lastRename ?? iosGroup ?? DEFAULT_TITLE,
+    totalFound,
+  };
 }
 
+/** Text input is parsed directly; an ArrayBuffer is a zip export and goes through the file reader. */
 export async function parseChat(input: string | ArrayBuffer, onProgress?: (pct: number) => void): Promise<ChatMessage[]> {
   onProgress?.(0);
-  const raw = typeof input === 'string' ? input : await readZipText(input);
-  const lines = raw.replace(HIDDEN_CHARS, '').replace(ODD_SPACES, ' ').split(/\r\n|\r|\n/);
-
-  const entries: RawEntry[] = [];
-  const step = Math.max(1, Math.floor(lines.length / 50));
-  lines.forEach((line, i) => {
-    const header = parseHeader(line);
-    const last = entries[entries.length - 1];
-    if (header) entries.push(header);
-    else if (last) last.text += `\n${line}`;
-    else if (line.trim()) {
-      entries.push({ a: 0, b: 0, year: 0, hour: 0, minute: 0, second: 0, sender: '', text: line, hasDate: false });
-    }
-    if (i % step === 0) onProgress?.(Math.min(95, Math.round((i / lines.length) * 95)));
-  });
-
-  const firstDated = entries.find((e) => e.hasDate);
-  if (!firstDated) throw new Error('This file does not look like a WhatsApp chat export.');
-
-  const dayFirst = isDayFirst(entries);
-  const fallback = firstDated ? toMessage(firstDated, dayFirst, new Date(0)).timestamp : new Date(0);
-  const messages = entries
-    .slice(-MAX_MESSAGES)
-    .map((e, index) => ({ ...toMessage(e, dayFirst, fallback), id: String(index) }));
-
-  onProgress?.(100);
-  return messages;
+  const text = typeof input === 'string' ? input : await readChatFile(new File([input], 'chat.zip'));
+  return parseChatText(text, '', (p) => onProgress?.(p.pct)).messages;
 }
 
 export function findGroupTitle(fileName: string, messages: ChatMessage[]): string {
-  const fromName = /WhatsApp Chat (?:with|-) (.+?)(?:\.(?:zip|txt))?$/i.exec(fileName.replace(/^.*[\\/]/, ''));
-  if (fromName) return fromName[1].trim();
+  const fromName = titleFromFileName(fileName);
+  if (fromName) return fromName;
 
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (!m.isSystemMessage) continue;
-    const renamed =
-      /changed the subject from ".*" to "(.+)"$/i.exec(m.content) ??
-      /changed the (?:group name|subject) to "?(.+?)"?$/i.exec(m.content);
-    if (renamed) return renamed[1].trim();
+    const renamed = renamedTo(m.content);
+    if (renamed) return renamed;
   }
   return DEFAULT_TITLE;
 }

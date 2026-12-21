@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatStatsView, DateRange } from "./types";
+import type { ChatMessage, ChatPersonality, ChatStatsView, DateRange } from "./types";
 import { englishStopwords, hinglishStopwords } from "./stopwords";
 
 const DAY_MS = 86_400_000;
@@ -11,10 +11,17 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const LAUGH_WORDS = /\b(?:(?:ha){2,}h?|haha+|lol|lmao|rofl)\b/gi;
 const LAUGH_EMOJI = /[😂🤣😭💀]/gu;
 const LINK = /(?:https?:\/\/|www\.)\S+/gi;
+// A grapheme is an emoji when it looks pictographic (or is a flag or keycap) AND is shown as an emoji.
+// This keeps flags, keycaps and ZWJ sequences whole, and ignores plain-text symbols such as (c), (R) and TM.
+const EMOJI_SHAPE = /\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|\u20E3/u;
+const EMOJI_SHOWN = /\p{Emoji_Presentation}|\uFE0F|\p{Regional_Indicator}|\u20E3/u;
+const MIN_REPLIES_FOR_MEDIAN = 3;
+const MIN_FOR_PERSONALITY = 200;
 
 /** Calendar-day index in local time, so streaks and active days follow the reader's clock. */
 const dayIndex = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
 
+/** Latest year = 365 calendar days ending on the last message's day, local time. Matches `rangeLabel`. */
 function inRange(messages: ChatMessage[], dateRange: DateRange): ChatMessage[] {
   const real = messages.filter((m) => !m.isSystemMessage);
   if (dateRange === "all-time" || real.length === 0) return real;
@@ -72,11 +79,26 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
   const linkCount = zeros();
   const hourlyCounts = new Array<number>(24).fill(0);
   const weekdayCounts = new Array<number>(7).fill(0);
+  const weekHourCounts = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
   const days = new Set<number>();
   const replyGaps: Record<string, number[]> = Object.fromEntries(senders.map((s) => [s, []]));
   const emojiCounts = new Map<string, number>();
   const wordCounts = new Map<string, number>();
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const countGraphemes = (text: string) => {
+    let n = 0;
+    for (const _ of graphemes.segment(text)) n++;
+    return n;
+  };
+
+  const replyCounts = zeros();
+  let starterTotal = 0;
+  let mediaTotal = 0;
+  let nightTotal = 0;
+  let morningTotal = 0;
+  let runSender = "";
+  let runLength = 0;
+  let champion: { sender: string; run: number } | null = null;
 
   let longestMessage: ChatStatsView["longestMessage"] = null;
   let longestSilence: ChatStatsView["longestSilence"] = null;
@@ -90,28 +112,51 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
     messagesBySender[m.sender]++;
     hourlyCounts[m.timestamp.getHours()]++;
     weekdayCounts[m.timestamp.getDay()]++;
+    weekHourCounts[m.timestamp.getDay()][m.timestamp.getHours()]++;
     days.add(dayIndex(m.timestamp));
 
-    if (!prev || gap >= SIX_HOURS) conversationStarters[m.sender]++;
-    if (prev && prev.sender !== m.sender && gap >= MIN_REPLY && gap <= MAX_REPLY) replyGaps[m.sender].push(gap / 1000);
+    const hour = m.timestamp.getHours();
+    if (hour >= 22 || hour <= 3) nightTotal++;
+    if (hour >= 5 && hour <= 9) morningTotal++;
+
+    if (prev && gap >= SIX_HOURS) {
+      conversationStarters[m.sender]++;
+      starterTotal++;
+    }
+    if (prev && prev.sender !== m.sender) {
+      if (gap <= MAX_REPLY) replyCounts[m.sender]++;
+      if (gap >= MIN_REPLY && gap <= MAX_REPLY) replyGaps[m.sender].push(gap / 1000);
+    }
+
+    if (prev && prev.sender === m.sender && gap <= SIX_HOURS) runLength++;
+    else {
+      runSender = m.sender;
+      runLength = 1;
+    }
+    if (runLength > (champion?.run ?? 0)) champion = { sender: runSender, run: runLength };
+
     if (prev && gap > maxGap) {
       maxGap = gap;
       longestSilence = { durationHours: gap / HOUR_MS, endedBy: m.sender, timestamp: new Date(t) };
     }
 
-    if (m.isMediaOmitted) mediaCount[m.sender]++;
     if (m.containsLink) linkCount[m.sender]++;
-
-    if (!longestMessage || m.content.length > longestMessage.length) {
-      longestMessage = { sender: m.sender, text: m.content, length: m.content.length };
+    if (m.isMediaOmitted) {
+      mediaCount[m.sender]++;
+      mediaTotal++;
+      return;
     }
 
-    if (m.isMediaOmitted) return;
+    // Code units are never fewer than graphemes, so a shorter string cannot win: skip counting it.
+    if (!longestMessage || m.content.length > longestMessage.length) {
+      const length = countGraphemes(m.content);
+      if (!longestMessage || length > longestMessage.length) longestMessage = { sender: m.sender, text: m.content, length };
+    }
 
     laughScores[m.sender] += (m.content.match(LAUGH_WORDS)?.length ?? 0) + (m.content.match(LAUGH_EMOJI)?.length ?? 0);
 
-    for (const { segment } of segmenter.segment(m.content)) {
-      if (/\p{Extended_Pictographic}/u.test(segment)) bump(emojiCounts, segment);
+    for (const { segment } of graphemes.segment(m.content)) {
+      if (EMOJI_SHAPE.test(segment) && EMOJI_SHOWN.test(segment)) bump(emojiCounts, segment);
     }
 
     for (const raw of m.content.replace(LINK, " ").toLowerCase().split(/[^\p{L}\p{M}]+/u)) {
@@ -129,6 +174,19 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
     prevDay = d;
   }
 
+  const total = msgs.length;
+  let personality: ChatPersonality | null = null;
+  if (total >= MIN_FOR_PERSONALITY) {
+    if (nightTotal / total >= 0.3) personality = "night-owls";
+    else if (morningTotal / total >= 0.3) personality = "early-birds";
+    else if (mediaTotal / total >= 0.2) personality = "media-lovers";
+    else if (starterTotal / days.size >= 0.6) personality = "revivers";
+    else personality = "all-rounders";
+  }
+  const manySenders = senders.length >= 2;
+  const silence = longestSilence as ChatStatsView["longestSilence"];
+  const topRun = champion as { sender: string; run: number } | null;
+
   return {
     totalMessages: msgs.length,
     messagesBySender,
@@ -139,15 +197,21 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
     longestStreakDays: longest,
     memberCount: senders.length,
     conversationStarters,
-    medianReplyTimeSeconds: Object.fromEntries(senders.map((s) => [s, median(replyGaps[s])])),
+    medianReplyTimeSeconds: Object.fromEntries(
+      senders.filter((s) => replyGaps[s].length >= MIN_REPLIES_FOR_MEDIAN).map((s) => [s, median(replyGaps[s])]),
+    ),
     topEmojis: top(emojiCounts).map(([emoji, count]) => ({ emoji, count })),
-    topWords: top(wordCounts).map(([word, count]) => ({ word, count })),
+    topWords: top(wordCounts, 10).map(([word, count]) => ({ word, count })),
     laughScores,
     longestMessage,
-    longestSilence,
+    longestSilence: silence && silence.durationHours >= 1 ? silence : null,
     mediaCount,
     linkCount,
     groupTitle: "",
     rangeLabel: rangeLabel(msgs),
+    weekHourCounts,
+    personality,
+    doubleTextChampion: manySenders && topRun && topRun.run >= 3 ? topRun : null,
+    replyCounts: manySenders ? replyCounts : null,
   };
 }

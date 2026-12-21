@@ -1,0 +1,13 @@
+15/03/24, 09:12 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
+15/03/24, 09:13 - Dr: Ravi: hello team
+15/03/24, 09:14 - Asha: note: buy milk
+15/03/24, 09:15 - Dr: Ravi: second message
+15/03/24, 09:16 - Asha: Messages and calls are end-to-end encrypted, right?
+15/03/24, 09:17 - Meera: the date 31/02/24, 10:00 - is not real
+31/02/24, 10:00 - Asha: this line has an impossible date
+15/03/24, 09:18 - Ravi: ok
+15/03/24, 09:10 - an old timestamp pasted without a sender
+15/03/24, 09:19 - Dr: Ravi: third message
+13/03/24, 09:20 - Asha: day first because 13 is not a month
+03/04/24, 10:00 - Asha: ambiguous so day first
+04/13/24, 11:00 - Meera: month first on this line

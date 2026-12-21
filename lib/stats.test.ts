@@ -100,10 +100,14 @@ describe("computeStats on the 50-message fixture", () => {
   });
 
   it("counts conversation starters after 6-hour gaps", () => {
-    expect(stats.conversationStarters).toEqual({ Asha: 4, Ben: 2, Chen: 2 });
+    // Gaps of 6 h or more, and who broke them: Mar 1 20:00 Asha, Mar 2 10:00 Ben, Mar 2 22:00 Chen,
+    // Mar 3 08:00 Asha, Mar 5 09:00 Ben, Mar 6 11:00 Chen, Mar 10 21:00 Asha.
+    // The chat's very first message (Asha, Mar 1 09:00) is not a revival, so Asha is 3 (was 4).
+    expect(stats.conversationStarters).toEqual({ Asha: 3, Ben: 2, Chen: 2 });
   });
 
   it("computes median reply times between 2 minutes and 12 hours", () => {
+    // Each sender has at least 3 qualifying replies (Asha 10, Ben 9, Chen 8), so nobody is left out.
     expect(stats.medianReplyTimeSeconds.Asha).toBe(2100);
     expect(stats.medianReplyTimeSeconds.Ben).toBe(300);
     expect(stats.medianReplyTimeSeconds.Chen).toBe(1290);
@@ -137,9 +141,137 @@ describe("computeStats on the 50-message fixture", () => {
     expect(stats.longestSilence?.timestamp).toEqual(new Date(2026, 2, 10, 21, 0));
   });
 
+  it("fills the new fields", () => {
+    // Switches within 12 h: Asha 15, Ben 15, Chen 14 (qualifying replies 10 / 9 / 8, plus 5 / 6 / 6 under 2 minutes).
+    expect(stats.replyCounts).toEqual({ Asha: 15, Ben: 15, Chen: 14 });
+    expect(stats.doubleTextChampion).toBeNull(); // longest run is 2
+    expect(stats.personality).toBeNull(); // under 200 messages
+    expect(stats.topWords.length).toBeLessThanOrEqual(10);
+  });
+
+  it("keeps weekHourCounts in step with hourlyCounts", () => {
+    expect(stats.weekHourCounts).toHaveLength(7);
+    for (let h = 0; h < 24; h++) {
+      expect(stats.weekHourCounts.reduce((sum, row) => sum + row[h], 0)).toBe(stats.hourlyCounts[h]);
+    }
+  });
+
   it("labels the range and leaves the title for the worker", () => {
     expect(stats.rangeLabel).toBe("Mar 1 – Mar 10, 2026");
     expect(stats.groupTitle).toBe("");
+  });
+});
+
+const at = (y: number, mo: number, d: number, h: number, mi: number, sender: string, content: string, media = false): ChatMessage => ({
+  id: `${y}-${mo}-${d}-${h}-${mi}-${sender}-${content.length}`,
+  timestamp: new Date(y, mo - 1, d, h, mi),
+  sender,
+  content,
+  isSystemMessage: false,
+  isMediaOmitted: media,
+  containsLink: false,
+});
+
+describe("computeStats fixes", () => {
+  it("handles a sparse chat without fake winners", () => {
+    const s = computeStats([at(2026, 3, 1, 9, 0, "Asha", "hi there"), at(2026, 3, 1, 9, 1, "Ben", "hello")], "all-time");
+    expect(s.conversationStarters).toEqual({ Asha: 0, Ben: 0 });
+    expect(s.medianReplyTimeSeconds).toEqual({});
+    expect(s.longestSilence).toBeNull();
+    expect(s.personality).toBeNull();
+    expect(s.doubleTextChampion).toBeNull();
+    expect(s.replyCounts).toEqual({ Asha: 0, Ben: 1 });
+  });
+
+  it("never picks a media line as the longest message", () => {
+    const s = computeStats(
+      [at(2026, 3, 1, 9, 0, "Asha", "short"), at(2026, 3, 1, 9, 5, "Ben", "IMG-0001.jpg (file attached) with a very long caption", true)],
+      "all-time",
+    );
+    expect(s.longestMessage).toEqual({ sender: "Asha", text: "short", length: 5 });
+  });
+
+  it("measures the longest message in graphemes", () => {
+    const family = "👨‍👩‍👧‍👦";
+    const s = computeStats([at(2026, 3, 1, 9, 0, "Asha", family.repeat(3))], "all-time");
+    expect(s.longestMessage?.length).toBe(3);
+  });
+
+  it("counts flags, keycaps and ZWJ emoji, but not plain symbols", () => {
+    const s = computeStats([at(2026, 3, 1, 9, 0, "Asha", "🇮🇳 🇮🇳 1️⃣ 👩‍💻 ❤️ © ® ™ 1 #")], "all-time");
+    const counts = Object.fromEntries(s.topEmojis.map((e) => [e.emoji, e.count]));
+    expect(counts).toEqual({ "🇮🇳": 2, "1️⃣": 1, "👩‍💻": 1, "❤️": 1 });
+  });
+
+  it("splits a double-text run across a gap longer than 6 hours", () => {
+    const run = (hours: number[]) =>
+      computeStats([...hours.map((h) => at(2026, 3, 1, h, 0, "Asha", "msg")), at(2026, 3, 2, 23, 0, "Ben", "ok")], "all-time")
+        .doubleTextChampion;
+    expect(run([9, 10, 11, 12])).toEqual({ sender: "Asha", run: 4 });
+    expect(run([9, 10, 17, 18])).toBeNull(); // 10:00 to 17:00 is 7 h, so the runs are 2 and 2
+  });
+
+  it("gives the double-text crown to the earlier run on a tie", () => {
+    const msgs = [
+      at(2026, 3, 1, 9, 0, "Ben", "a"),
+      at(2026, 3, 1, 9, 1, "Ben", "b"),
+      at(2026, 3, 1, 9, 2, "Ben", "c"),
+      at(2026, 3, 1, 10, 0, "Asha", "x"),
+      at(2026, 3, 1, 10, 1, "Asha", "y"),
+      at(2026, 3, 1, 10, 2, "Asha", "z"),
+    ];
+    expect(computeStats(msgs, "all-time").doubleTextChampion).toEqual({ sender: "Ben", run: 3 });
+  });
+
+  it("sets a personality only from 200 messages", () => {
+    const make = (n: number) =>
+      Array.from({ length: n }, (_, i) => at(2026, 3, 1 + (i % 3), 23, i % 60, i % 2 ? "Asha" : "Ben", "late night"));
+    expect(computeStats(make(199), "all-time").personality).toBeNull();
+    expect(computeStats(make(200), "all-time").personality).toBe("night-owls");
+  });
+
+  it("picks the other personalities in order", () => {
+    const text = (hour: number, days: number, n = 200) =>
+      Array.from({ length: n }, (_, i) => at(2026, 3, 1 + (i % days), hour, i % 60, i % 2 ? "Asha" : "Ben", "x chat"));
+    expect(computeStats(text(7, 20), "all-time").personality).toBe("early-birds");
+    const media = Array.from({ length: 200 }, (_, i) => at(2026, 3, 1 + (i % 20), 14, i % 60, "Asha", "pic", i < 50));
+    expect(computeStats(media, "all-time").personality).toBe("media-lovers");
+    // 200 messages on 2 days: 1 revival over 2 active days = 0.5, under 0.6.
+    expect(computeStats(text(14, 2), "all-time").personality).toBe("all-rounders");
+    // 20 days, each with a 10:xx burst and a 17:xx burst (7 h apart): about 39 revivals over 20 days.
+    const burst = Array.from({ length: 200 }, (_, i) => at(2026, 3, 1 + (i % 20), i < 100 ? 10 : 17, i % 60, "Asha", "x chat"));
+    expect(computeStats(burst, "all-time").personality).toBe("revivers");
+  });
+
+  it("keeps senders under 3 replies out of the median", () => {
+    const msgs = ["Asha", "Ben", "Asha", "Ben", "Asha", "Ben"].map((who, i) => at(2026, 3, 1, 9, i * 10, who, `m${i}`));
+    // Ben replies 3 times (600 s each); Asha only twice.
+    expect(computeStats(msgs, "all-time").medianReplyTimeSeconds).toEqual({ Ben: 600 });
+  });
+
+  it("only reports a silence of an hour or more", () => {
+    const short = computeStats([at(2026, 3, 1, 9, 0, "Asha", "a"), at(2026, 3, 1, 9, 59, "Ben", "b")], "all-time");
+    expect(short.longestSilence).toBeNull();
+    const hour = computeStats([at(2026, 3, 1, 9, 0, "Asha", "a"), at(2026, 3, 1, 10, 0, "Ben", "b")], "all-time");
+    expect(hour.longestSilence?.durationHours).toBe(1);
+  });
+
+  it("keeps up to 10 top words and ignores placeholder words", () => {
+    const words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima"];
+    const s = computeStats([at(2026, 3, 1, 9, 0, "Asha", `${words.join(" ")} omitted deleted edited media null message`)], "all-time");
+    expect(s.topWords).toHaveLength(10);
+    expect(s.topWords.map((w) => w.word)).not.toContain("omitted");
+  });
+
+  it("latest-year spans 365 days across 29 Feb 2024", () => {
+    const msgs = [
+      at(2023, 3, 1, 12, 0, "Asha", "too old"),
+      at(2023, 3, 2, 0, 0, "Asha", "just inside"),
+      at(2024, 2, 29, 12, 0, "Ben", "the end"),
+    ];
+    const s = computeStats(msgs, "latest-year");
+    expect(s.totalMessages).toBe(2);
+    expect(s.rangeLabel).toBe("Mar 2, 2023 – Feb 29, 2024");
   });
 });
 
@@ -180,7 +312,10 @@ describe("computeStats edge cases", () => {
     expect(s.totalMessages).toBe(1);
     expect(s.memberCount).toBe(1);
     expect(s.longestSilence).toBeNull();
-    expect(s.medianReplyTimeSeconds).toEqual({ Asha: 0 });
+    expect(s.medianReplyTimeSeconds).toEqual({});
+    expect(s.conversationStarters).toEqual({ Asha: 0 });
+    expect(s.doubleTextChampion).toBeNull();
+    expect(s.replyCounts).toBeNull();
     expect(s.longestStreakDays).toBe(1);
   });
 });
