@@ -1,11 +1,111 @@
-# WhatsApp Chat Wrapped — handoff kit
+# Chat Wrapped
 
-Open this folder in T3 Code and tell the agent: **"Read AGENTS.md and docs/DESIGN.md, bootstrap the Next.js app as described, then run Agents A, B, C in parallel."**
+Turn a WhatsApp chat export into six shareable "Wrapped" cards. Everything runs in your browser: the chat is never uploaded.
 
-- `AGENTS.md` — task graph + per-agent briefs (parser, stats, cards, app shell, PWA/QA)
-- `docs/DESIGN.md` — tokens, card system, Figma node IDs
-- `components/cards/*` — 6 cards built to the Figma comps
-- `lib/types.ts`, `lib/format.ts`, `lib/sample.ts`, `lib/export.ts` — contract, helpers, sample data, PNG export
-- `app/` — tokens (`globals.css`), layout, scaffold page that renders all 6 cards from sample data
+**Try it:** https://chat-wrapped-26.vercel.app
 
-Not yet compiled — run `npm run build` after bootstrap and fix any type nits.
+![Chat Wrapped preview](public/og.png)
+
+## What you get
+
+Drop in a chat export and get six cards, each as a PNG sized for a post (1080×1350) or a story (1080×1920):
+
+1. **The Overview** — total messages, active days, members.
+2. **The Chatterbox** — who sent the most, with an "Others" row for big groups.
+3. **Night Owl vs. Early Bird** — a 7-day by 24-hour heatmap, busiest day, longest streak.
+4. **The Vibe Check** — top emojis, funniest member, most-used words.
+5. **Always on Call** — who revives a quiet chat and who replies fastest.
+6. **The Hall of Fame** — the longest message and the longest silence.
+
+You can switch between the latest year and all time, pick a theme (dark, neon, pastel), and hide names (first name, initials, or a full mask that also hides quoted text and top words). Phone numbers are always masked.
+
+## Privacy
+
+- The file is read and processed in a background worker on your device. Nothing is sent to a server; there is no backend, account, or analytics.
+- A security rule (CSP) limits the page to requests to its own address.
+- Nothing is saved. Closing or reloading the page discards the chat.
+- After the first visit the site works offline.
+
+## How to use it
+
+1. In WhatsApp, open the chat → **More** → **Export chat** → **Without media**.
+2. Open the site and choose the exported `.txt` or `.zip` file.
+3. Adjust the options, then share or download the cards.
+
+No export handy? Use **Try with sample group chat** on the home page.
+
+### What it can read
+
+- Android and iOS exports, as `.txt` or `.zip`.
+- Day-first and month-first dates, 12-hour and 24-hour times, `yyyy-mm-dd` dates.
+- Hindi AM/PM markers and Devanagari digits.
+- The newest 100,000 messages of a chat, and files up to 64 MB of text. (WhatsApp itself stops at about 40,000 messages when exporting without media.)
+
+## Run it locally
+
+Built and tested with Node 24.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+```bash
+npm run build      # static site in out/
+npm test           # unit tests (Vitest)
+npm run typecheck
+```
+
+Browser tests (Playwright) run against the built site:
+
+```bash
+npx playwright install chromium   # once
+npm run build
+npx playwright test
+```
+
+### Putting your own address on the cards
+
+Each card carries the site address in its footer, and link previews use it too. Set it at build time:
+
+```bash
+# .env.production
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
+```
+
+Without it, the footer reads "100% on-device" and no preview image is advertised.
+
+### Deploying
+
+The build is a plain static site in `out/`, so any static host works. On Vercel, use build command `npm run build` and output directory `out`. Builds made on Vercel leave out `/cards-check`, the card stress-test page used by the browser tests.
+
+## Project layout
+
+| Path | What it holds |
+|---|---|
+| `app/` | Pages, global styles and theme colours |
+| `components/cards/` | The six cards |
+| `components/landing/`, `components/results/` | Home screen, export guide, results screen |
+| `lib/parse.ts`, `lib/readFile.ts` | Reading `.txt`/`.zip` exports into messages |
+| `lib/stats.ts`, `lib/anonymize.ts` | The numbers on the cards, and name hiding |
+| `lib/export.ts` | PNG export, share and zip |
+| `workers/parse.worker.ts` | Background worker that does the parsing |
+| `public/sw.js`, `scripts/build-sw.mjs` | Offline support |
+| `fixtures/`, `e2e/` | Sample exports and browser tests |
+| `docs/` | Design notes, build plans and QA records |
+
+Built with Next.js (static export), TypeScript and Tailwind CSS.
+
+## Known limits
+
+- Tested in desktop Chromium, including phone-sized screens. Sharing and PNG export on real iPhones, Android phones and in-app browsers have not been fully verified; if the share button misbehaves, open the site in Chrome or Safari.
+- Exports in languages other than English and Hindi may have system lines (joins, deleted messages) counted as normal messages.
+- Very large chats can be slow or run out of memory on older phones.
+
+## Not affiliated with WhatsApp
+
+This is an independent project. WhatsApp is a trademark of its owner; this project is not endorsed by or connected to WhatsApp or Meta.
+
+## Licence
+
+[MIT](LICENSE)
