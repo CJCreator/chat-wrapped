@@ -1,32 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { rmSync } from 'node:fs';
-import { createBigChatTempFile } from './helpers';
+import { assertTouchTargets, createBigChatTempFile } from './helpers';
 
 const INSTAGRAM_ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 Instagram 312.0.0.0.0';
 const FBAN_IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21A329 [FBAN/FBIOS;FBAV/440.0.0.0.0]';
-
-async function assertTouchTargets(page: Page, stage: string): Promise<void> {
-  const undersized = await page.evaluate(() => {
-    const failures: string[] = [];
-    const controls = Array.from(document.querySelectorAll('button, a, select, [role="tab"]'));
-    for (const el of controls) {
-      if (el.closest('[data-card]')) continue;
-      const style = getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') continue;
-      if (el.getClientRects().length === 0) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) continue;
-      if (rect.width < 43.5 || rect.height < 43.5) {
-        const label = (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40);
-        failures.push(`${el.tagName.toLowerCase()} "${label}" is ${Math.round(rect.width)}x${Math.round(rect.height)}`);
-      }
-    }
-    return failures;
-  });
-  expect(undersized, `Undersized touch targets on ${stage}`).toEqual([]);
-}
 
 test.describe('Sprint mobile layout, touch targets, and in-app banner', () => {
   for (const viewport of [
@@ -62,7 +41,7 @@ test.describe('Sprint mobile layout, touch targets, and in-app banner', () => {
         await cancelBtn.click();
 
         await page.getByRole('button', { name: 'Try with sample group chat' }).click();
-        await expect(page.locator('[data-card]')).toHaveCount(6);
+        await expect(page.locator('[data-card]')).toHaveCount(9);
 
         const stickyBarHeight = await page.evaluate(() => {
           const customizeBtn = Array.from(document.querySelectorAll('button')).find((b) =>

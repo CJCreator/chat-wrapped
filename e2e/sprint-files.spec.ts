@@ -32,7 +32,7 @@ test.describe('Sprint progress counter and bad file handling', () => {
       });
 
       await page.getByTestId('chat-file-input').setInputFiles(tmpFile);
-      await expect(page.locator('[data-card]')).toHaveCount(6, { timeout: 45_000 });
+      await expect(page.locator('[data-card]')).toHaveCount(9, { timeout: 45_000 });
 
       const audit = await page.evaluate(() =>
         (window as unknown as { __progressAudit: () => { readings: number[]; sawWebWorker: boolean } }).__progressAudit()
@@ -44,7 +44,7 @@ test.describe('Sprint progress counter and bad file handling', () => {
     }
   });
 
-  test('Bad zip files show plain ERROR_COPY text and UTF-16LE export parses into 6 cards', async ({ page }) => {
+  test('Bad zip files show plain ERROR_COPY text and UTF-16LE export parses into 9 cards', async ({ page }) => {
     await page.goto('/');
 
     await page.getByTestId('chat-file-input').setInputFiles({
@@ -89,6 +89,6 @@ test.describe('Sprint progress counter and bad file handling', () => {
       buffer: utf16Buf,
     });
 
-    await expect(page.locator('[data-card]')).toHaveCount(6);
+    await expect(page.locator('[data-card]')).toHaveCount(9);
   });
 });

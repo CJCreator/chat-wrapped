@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter' 
 const grotesk = Space_Grotesk({ subsets: ['latin', 'latin-ext'], weight: ['700'], variable: '--font-space-grotesk' });
 
 const TITLE = 'Chat Wrapped: your WhatsApp group chat, wrapped';
-const DESCRIPTION = 'Drop your exported WhatsApp chat and get 6 shareable Wrapped cards. Processed on your device, never uploaded.';
+const DESCRIPTION = 'Drop your exported WhatsApp chat and get shareable Wrapped cards. Processed on your device, never uploaded.';
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -66,6 +66,10 @@ export default function Page() {
           onBack={wrapped.reset}
           pending={wrapped.pending}
           version={wrapped.version}
+          report={wrapped.report}
+          person={wrapped.person}
+          onPersonChange={wrapped.setPerson}
+          onDateOrderChange={wrapped.setDateOrder}
         />
       )}
       <ExportGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />

@@ -71,6 +71,8 @@ function build(rows: Row[], month = 3, year = 2026): ChatMessage[] {
       isSystemMessage: flag === "system",
       isMediaOmitted: flag === "media",
       containsLink: flag === "link",
+      mediaType: flag === "media" ? "other" : null,
+      mentions: [],
     };
   });
 }
@@ -170,6 +172,8 @@ const at = (y: number, mo: number, d: number, h: number, mi: number, sender: str
   isSystemMessage: false,
   isMediaOmitted: media,
   containsLink: false,
+  mediaType: media ? "other" : null,
+  mentions: [],
 });
 
 describe("computeStats fixes", () => {

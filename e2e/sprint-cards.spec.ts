@@ -1,34 +1,77 @@
 import { expect, test } from '@playwright/test';
 
 interface MatrixCase {
-  scenario: 'stress' | 'tiny' | 'empty' | 'one' | 'biggroup';
+  scenario: 'stress' | 'tiny' | 'empty' | 'one' | 'biggroup' | 'longname';
   format: 'post' | 'story';
   theme: 'dark' | 'neon' | 'pastel';
+  photo?: boolean;
+  title?: string;
+  accent?: string;
 }
 
+const SIXTY_CHAR_TITLE = 'Engineering Squad Weekend Trip Planning Group Chat 2026 Edit';
+
 const CASES: MatrixCase[] = [
-  ...(['stress', 'tiny', 'empty', 'one', 'biggroup'] as const).flatMap((scenario) =>
+  ...(['stress', 'tiny', 'empty', 'one', 'biggroup', 'longname'] as const).flatMap((scenario) =>
     (['post', 'story'] as const).map((format) => ({ scenario, format, theme: 'dark' as const }))
   ),
-  ...(['neon', 'pastel'] as const).flatMap((theme) =>
-    (['post', 'story'] as const).map((format) => ({ scenario: 'stress' as const, format, theme }))
+  ...(['stress', 'longname'] as const).flatMap((scenario) =>
+    (['neon', 'pastel'] as const).flatMap((theme) =>
+      (['post', 'story'] as const).map((format) => ({ scenario, format, theme }))
+    )
   ),
+  ...(['post', 'story'] as const).map((format) => ({
+    scenario: 'longname' as const,
+    format,
+    theme: 'pastel' as const,
+    photo: true,
+    title: SIXTY_CHAR_TITLE,
+    accent: '#FFFF00',
+  })),
 ];
 
 test.describe('Sprint card layouts, hero markers, and clip checks', () => {
-  for (const { scenario, format, theme } of CASES) {
-    test(`/cards-check ${scenario} / ${format} / ${theme}`, async ({ page }) => {
-      await page.goto(`/cards-check?scenario=${scenario}&format=${format}&theme=${theme}`);
-      await expect(page.locator('[data-card]')).toHaveCount(6);
+  for (const { scenario, format, theme, photo, title, accent } of CASES) {
+    const labelSuffix = photo ? ' (cover photo + 60-char title + #FFFF00)' : '';
+    test(`/cards-check ${scenario} / ${format} / ${theme}${labelSuffix}`, async ({ page }) => {
+      const queryParts = [
+        `scenario=${scenario}`,
+        `format=${format}`,
+        `theme=${theme}`,
+      ];
+      if (photo) queryParts.push('photo=1');
+      if (title) queryParts.push(`title=${encodeURIComponent(title)}`);
+      if (accent) queryParts.push(`accent=${encodeURIComponent(accent)}`);
+
+      await page.goto(`/cards-check?${queryParts.join('&')}`);
+      await expect(page.locator('[data-card]')).toHaveCount(10);
       await page.evaluate(() => document.fonts.ready);
 
-      await expect(page.locator('[data-card-stamp]')).toHaveCount(6);
+      await expect(page.locator('[data-card-stamp]')).toHaveCount(10);
+
+      const labelledCards = page.locator('[data-card][role="img"]');
+      await expect(labelledCards).toHaveCount(10);
+      for (let i = 0; i < 10; i++) {
+        const ariaLabel = await labelledCards.nth(i).getAttribute('aria-label');
+        expect(ariaLabel?.trim().length, `Card ${i + 1} has empty aria-label`).toBeGreaterThan(0);
+      }
+
+      if (photo) {
+        const coverImg = page.locator('#card-1 [data-cover-photo]');
+        await expect(coverImg).toBeVisible();
+        await expect(coverImg).toHaveAttribute('alt', '');
+        expect((await coverImg.getAttribute('src')) ?? '').toMatch(/^data:/);
+      }
+
+      if (title) {
+        await expect(page.locator('#card-1')).toContainText(title);
+      }
 
       const overflows = await page.evaluate(() => {
         const problems: string[] = [];
         const bodies = Array.from(document.querySelectorAll('[data-card-body]'));
-        if (bodies.length !== 6) {
-          return [`Expected 6 [data-card-body] elements, found ${bodies.length}`];
+        if (bodies.length !== 10) {
+          return [`Expected 10 [data-card-body] elements, found ${bodies.length}`];
         }
 
         bodies.forEach((body, idx) => {
@@ -70,6 +113,20 @@ test.describe('Sprint card layouts, hero markers, and clip checks', () => {
         await expect(page.locator('#card-4 [data-podium]')).toBeVisible();
         await expect(page.locator('#card-5 [data-vs]')).toBeVisible();
         await expect(page.locator('#card-6 [data-bubble]')).toBeVisible();
+        await expect(page.locator('#card-7 [data-awards]')).toBeVisible();
+        await expect(page.locator('#card-7 [data-award]')).toHaveCount(5);
+        await expect(page.locator('#card-8 [data-duo]')).toBeVisible();
+        await expect(page.locator('#card-9 [data-months]')).toBeVisible();
+        await expect(page.locator('#card-9 [data-busiest]')).toBeVisible();
+        await expect(page.locator('#card-10 [data-personal]')).toBeVisible();
+      }
+
+      if (scenario === 'longname') {
+        await expect(page.locator('#card-7 [data-awards]')).toBeVisible();
+        await expect(page.locator('#card-8 [data-duo]')).toBeVisible();
+        await expect(page.locator('#card-9 [data-months]')).toBeVisible();
+        await expect(page.locator('#card-9 [data-busiest]')).toBeVisible();
+        await expect(page.locator('#card-10 [data-personal]')).toBeVisible();
       }
 
       if (scenario === 'biggroup') {

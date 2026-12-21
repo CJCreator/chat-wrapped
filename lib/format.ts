@@ -1,4 +1,4 @@
-import type { AnonymizeMode } from './types';
+import type { AnonymizeMode, ChatStatsView, MediaType } from './types';
 
 export const nf = (n: number) => n.toLocaleString('en-IN');
 
@@ -65,4 +65,43 @@ export function makeNameOf(mode: AnonymizeMode, senders: string[]) {
       default: return name;
     }
   };
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** '2026-03' becomes 'Mar', or 'Mar 2026' with `withYear`. */
+export function monthLabel(key: string, withYear = false): string {
+  const [year, month] = key.split('-');
+  const name = MONTH_NAMES[Number(month) - 1] ?? key;
+  return withYear ? `${name} ${year}` : name;
+}
+
+/** First grapheme of each of the first two words, upper-cased and emoji-safe. 'Member 3' becomes 'M3'. */
+export function initialsOf(name: string): string {
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => [...graphemes.segment(word)][0]?.segment.toUpperCase() ?? '');
+  return letters.join('') || '?';
+}
+
+export const MEDIA_LABELS: Record<MediaType, [one: string, many: string]> = {
+  photo: ['photo', 'photos'],
+  video: ['video', 'videos'],
+  sticker: ['sticker', 'stickers'],
+  voice: ['voice note', 'voice notes'],
+  doc: ['document', 'documents'],
+  other: ['other media', 'other media'],
+};
+
+/** Whether card `no` has something real to show. Cards 1 to 6 always render their own empty states. */
+export function cardHasContent(no: number, s: ChatStatsView): boolean {
+  if (no >= 1 && no <= 6) return true;
+  if (no === 7) return Object.values(s.awards).some((award) => award !== null);
+  if (no === 8) return s.duo !== null;
+  if (no === 9) return s.months.counts.length > 0;
+  if (no === 10) return (s.personal?.messages ?? 0) > 0;
+  return false;
 }

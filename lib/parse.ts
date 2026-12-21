@@ -1,6 +1,6 @@
 import { ChatFileError } from './errors';
 import { readChatFile } from './readFile';
-import type { ChatMessage, ParsedChat, ParseProgress } from './types';
+import type { ChatMessage, DateOrder, DateOrderSource, MediaType, ParsedChat, ParseOptions, ParseProgress } from './types';
 
 const MAX_MESSAGES = 100_000;
 const DEFAULT_TITLE = 'Your Group Chat';
@@ -8,9 +8,13 @@ const DEFAULT_TITLE = 'Your Group Chat';
 const SNIFF_SHARE = 30;
 const MAX_PREFIX_LENGTH = 64;
 const MAX_PREFIX_ENTRIES = 20_000;
+/** Shared by every message without a mention, so 100,000 messages cost no extra arrays. */
+export const NO_MENTIONS: readonly string[] = Object.freeze([]);
 
 // LRM/RLM, bidi embeds and isolates, zero-width space, BOM. ZWNJ (U+200C) and ZWJ (U+200D) are kept: emoji and Indic scripts need them.
 const HIDDEN_CHARS = /[‎‏‪-‮⁦-⁩​﻿]/g;
+/** Cheap yes/no check so the (allocating) replace only runs on the rare lines that need it. */
+const HIDDEN_TEST = /[‎‏‪-‮⁦-⁩​﻿]/;
 const LRM_AFTER_COLON = /: ‎/;
 
 // Digits of the scripts WhatsApp localises timestamps into: Arabic-Indic, Extended Arabic-Indic, Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam.
@@ -39,15 +43,47 @@ const SYSTEM_SOURCES = [
   String.raw`^This chat is with a business account`,
 ];
 const SYSTEM = new RegExp(SYSTEM_SOURCES.join('|'), 'i');
+/** Every verb or phrase a SYSTEM pattern needs before the first colon. Ordinary chat lines fail this check and skip the big regex. */
+const SYSTEM_WORDS = /joined|left|added|removed|changed|created|deleted|admin|security code|disappearing messages|pinned|blocked/i;
+const SYSTEM_STARTS = /^(?:messages |you |this chat )/i;
+
+function isSystemText(rest: string): boolean {
+  if (!SYSTEM_STARTS.test(rest)) {
+    const colon = rest.indexOf(':');
+    if (!SYSTEM_WORDS.test(colon < 0 ? rest : rest.slice(0, colon))) return false;
+  }
+  return SYSTEM.test(rest);
+}
 
 const DELETED = /^(?:This message was deleted|You deleted this message|यह मैसेज हटा दिया गया|आपने यह मैसेज हटा दिया)[.।]?$/i;
 const MISSED_CALL = /^Missed (?:group )?(?:voice|video) call$/i;
 const EDITED_SUFFIX = /\s*<This message was edited>$/;
-const OMITTED = /^(?:<media omitted>|(?:image|sticker|video|audio|gif|document|contact card|voice call|video call)(?:\s\S+)? omitted)$/i;
+const OMITTED = /^(?:<media omitted>|(?:image|photo|sticker|video|audio|gif|document|contact card|voice call|video call)(?:\s\S+)? omitted)$/i;
 const ANGLE_PLACEHOLDER = /^<[^<>\n]{1,60}>$/;
 const WAITING = /^Waiting for this message/i;
 const LOCATION = /^(?:location: https?:\/\/maps\.google\.com\/|live location shared)/i;
+const DOCUMENT_OMITTED = /(?:^|\s)document omitted$/i;
+const FILE_ATTACHED = /^([\s\S]*) \(file attached\)$/;
+const IOS_ATTACHED = /^<attached: ([\s\S]*)>$/;
+const IOS_OMITTED = /^(image|photo|video|gif|sticker|audio)(?:\s\S+)? omitted$/i;
+const ANDROID_FILE_PREFIX = /^(IMG|VID|STK|PTT|AUD|DOC)-/i;
+const IOS_FILE_TAG = /-(PHOTO|VIDEO|GIF|STICKER|AUDIO)-/i;
+const PREFIX_TYPE: Record<string, MediaType> = { IMG: 'photo', VID: 'video', STK: 'sticker', PTT: 'voice', AUD: 'voice', DOC: 'doc' };
+const TAG_TYPE: Record<string, MediaType> = { PHOTO: 'photo', VIDEO: 'video', GIF: 'video', STICKER: 'sticker', AUDIO: 'voice' };
+const OMITTED_TYPE: Record<string, MediaType> = { image: 'photo', photo: 'photo', video: 'video', gif: 'video', sticker: 'sticker', audio: 'voice' };
+const EXTENSION_TYPE = new Map<string, MediaType>();
+for (const [type, extensions] of [
+  ['photo', 'jpg jpeg png heic'],
+  ['video', 'mp4 mov 3gp'],
+  ['sticker', 'webp'],
+  ['voice', 'opus m4a mp3 aac ogg'],
+  ['doc', 'pdf doc docx xls xlsx ppt pptx txt csv zip'],
+] as const) {
+  for (const extension of extensions.split(' ')) EXTENSION_TYPE.set(extension, type);
+}
 const LINK = /https?:\/\//i;
+/** "@" opens a mention only at the start or after a non-letter, non-digit, so emails are skipped. Groups: isolated name, phone number, up to three words. */
+const MENTION = /(?<![\p{L}\p{Nd}])@(?:⁨([^⁩]{1,64})⁩|(\+?\p{Nd}[\p{Nd} \-]{5,}\p{Nd})|([\p{L}\p{M}][\p{L}\p{M}\p{Nd}._'’-]*(?: [\p{L}\p{M}][\p{L}\p{M}\p{Nd}._'’-]*){0,2}))/gu;
 const RENAMES = [/changed the subject from ".*" to "(.+)"$/i, /changed the (?:group name|subject) to "?(.+?)"?$/i];
 const FILE_NAME_TITLE = /WhatsApp Chat (?:with|-) (.+?)(?:\.(?:zip|txt))?$/i;
 
@@ -68,13 +104,15 @@ interface Pending {
   ts: Date | null;
   sender: string;
   text: string;
+  mentions: string[] | null;
 }
 
 function toNumber(digits: string): number {
-  if (/^[0-9]+$/.test(digits)) return Number(digits);
+  const ascii = Number(digits);
+  if (ascii === ascii) return ascii;
   let n = 0;
-  for (const ch of digits) {
-    const code = ch.charCodeAt(0);
+  for (let i = 0; i < digits.length; i++) {
+    const code = digits.charCodeAt(i);
     const zero = DIGIT_ZEROS.find((z) => code >= z && code < z + 10) ?? 48;
     n = n * 10 + (code - zero);
   }
@@ -188,12 +226,52 @@ function isPlaceholder(text: string): boolean {
     WAITING.test(text) ||
     text.startsWith('POLL:') ||
     LOCATION.test(text) ||
-    text.endsWith('(file attached)')
+    text.endsWith('(file attached)') ||
+    DOCUMENT_OMITTED.test(text)
   );
 }
 
+function fileType(name: string): MediaType {
+  const prefix = ANDROID_FILE_PREFIX.exec(name);
+  if (prefix) return PREFIX_TYPE[prefix[1].toUpperCase()];
+  const tag = IOS_FILE_TAG.exec(name);
+  if (tag) return TAG_TYPE[tag[1].toUpperCase()];
+  return EXTENSION_TYPE.get(name.slice(name.lastIndexOf('.') + 1).toLowerCase()) ?? 'other';
+}
+
+/** Kind of media for a placeholder line (FEATURE_PLAN 2.6). Null for polls, locations, contact cards and calls, which are not media. */
+function mediaTypeOf(content: string): MediaType | null {
+  const attached = FILE_ATTACHED.exec(content);
+  if (attached) return /\.vcf$/i.test(attached[1]) ? null : fileType(attached[1]);
+  const ios = IOS_ATTACHED.exec(content);
+  if (ios) return fileType(ios[1]);
+  if (DOCUMENT_OMITTED.test(content)) return 'doc';
+  const omitted = IOS_OMITTED.exec(content);
+  if (omitted) return OMITTED_TYPE[omitted[1].toLowerCase()];
+  return /^<media omitted>$/i.test(content) || ANGLE_PLACEHOLDER.test(content) ? 'other' : null;
+}
+
+/** The raw line after its first `visibleCount` characters, not counting hidden ones. */
+function rawAfter(raw: string, visibleCount: number): string {
+  let skip = 0;
+  for (let seen = 0; seen < visibleCount && skip < raw.length; skip++) {
+    if (!HIDDEN_TEST.test(raw[skip])) seen++;
+  }
+  return raw.slice(skip);
+}
+
+function addMentions(p: Pending, raw: string): void {
+  MENTION.lastIndex = 0;
+  for (let m = MENTION.exec(raw); m; m = MENTION.exec(raw)) {
+    (p.mentions ??= []).push(m[1] ?? m[2] ?? m[3]);
+  }
+}
+
 interface Sniff {
-  dayFirst: boolean;
+  firstOver12: boolean;
+  secondOver12: boolean;
+  /** True when at least one header is not year-first, so day and month order matters. */
+  hasDayMonthDates: boolean;
   headers: number;
   prefixCounts: Map<string, number>;
 }
@@ -202,18 +280,22 @@ interface Sniff {
 function sniff(text: string, report: (pct: number, count: number) => void): Sniff {
   let firstOver12 = false;
   let secondOver12 = false;
+  let hasDayMonthDates = false;
   let headers = 0;
   const prefixCounts = new Map<string, number>();
   const total = text.length || 1;
   eachLine(text, (raw, end) => {
-    const h = matchHeader(raw.replace(HIDDEN_CHARS, ''));
+    const h = matchHeader(HIDDEN_TEST.test(raw) ? raw.replace(HIDDEN_CHARS, '') : raw);
     if (h) {
       headers++;
-      if (!h.yearFirst && !(h.a > 12 && h.b > 12)) {
-        if (h.a > 12) firstOver12 = true;
-        if (h.b > 12) secondOver12 = true;
+      if (!h.yearFirst) {
+        hasDayMonthDates = true;
+        if (!(h.a > 12 && h.b > 12)) {
+          if (h.a > 12) firstOver12 = true;
+          if (h.b > 12) secondOver12 = true;
+        }
       }
-      if (!SYSTEM.test(h.rest)) {
+      if (!isSystemText(h.rest)) {
         for (const prefix of senderCandidates(h.rest)) {
           if (prefix.length > MAX_PREFIX_LENGTH) break;
           const n = prefixCounts.get(prefix);
@@ -224,7 +306,7 @@ function sniff(text: string, report: (pct: number, count: number) => void): Snif
     }
     report((SNIFF_SHARE * end) / total, Math.min(headers, MAX_MESSAGES));
   });
-  return { dayFirst: firstOver12 || !secondOver12, headers, prefixCounts };
+  return { firstOver12, secondOver12, hasDayMonthDates, headers, prefixCounts };
 }
 
 interface Classified {
@@ -237,17 +319,19 @@ interface Classified {
 }
 
 function classify(rest: string, lrmAfterColon: boolean, prefixCounts: Map<string, number>): Classified {
-  if (SYSTEM.test(rest)) return { sender: '', text: rest, system: true, group: '' };
+  if (isSystemText(rest)) return { sender: '', text: rest, system: true, group: '' };
   const candidates = senderCandidates(rest);
   if (candidates.length === 0) return { sender: '', text: rest, system: false, group: '' };
   if (lrmAfterColon) {
     const body = rest.slice(candidates[0].length + 2);
-    if (SYSTEM.test(body)) return { sender: '', text: body, system: true, group: candidates[0] };
+    if (isSystemText(body)) return { sender: '', text: body, system: true, group: candidates[0] };
   }
   let sender = candidates[0];
   const base = prefixCounts.get(sender) ?? 1;
   for (let i = candidates.length - 1; i > 0; i--) {
     const n = prefixCounts.get(candidates[i]) ?? 0;
+    // "Ravi: <attached" repeats for anyone who sends mostly attachments; it is a message, not a longer name.
+    if (candidates[i].charCodeAt(candidates[0].length + 2) === 60) continue;
     if (n >= 2 && n >= 0.8 * base) {
       sender = candidates[i];
       break;
@@ -257,24 +341,47 @@ function classify(rest: string, lrmAfterColon: boolean, prefixCounts: Map<string
 }
 
 function toMessage(p: Pending, ts: Date): ChatMessage {
-  const content = p.text.trimEnd().replace(EDITED_SUFFIX, '').trimEnd();
+  const trimmed = p.text.trimEnd();
+  const content = trimmed.endsWith('>') ? trimmed.replace(EDITED_SUFFIX, '').trimEnd() : trimmed;
   const isSystemMessage = !p.sender || MISSED_CALL.test(content) || DELETED.test(content);
+  const isMediaOmitted = !isSystemMessage && isPlaceholder(content);
   return {
     id: '',
     timestamp: ts,
     sender: p.sender,
     content,
     isSystemMessage,
-    isMediaOmitted: !isSystemMessage && isPlaceholder(content),
+    isMediaOmitted,
     containsLink: LINK.test(content),
+    mediaType: isMediaOmitted ? mediaTypeOf(content) : null,
+    mentions: isSystemMessage || !p.mentions ? NO_MENTIONS : p.mentions,
   };
+}
+
+/** A number over 12 settles the order. Day-first wins when both sides have one, and when nothing settles it. A forced order replaces only that default. */
+function decideDateOrder(
+  firstOver12: boolean,
+  secondOver12: boolean,
+  hasDayMonthDates: boolean,
+  forced: DateOrder | undefined,
+): { dateOrder: DateOrder; dateOrderSource: DateOrderSource } {
+  if (!hasDayMonthDates) return { dateOrder: forced ?? 'dmy', dateOrderSource: 'not-needed' };
+  if (forced) return { dateOrder: forced, dateOrderSource: 'chosen' };
+  if (firstOver12) return { dateOrder: 'dmy', dateOrderSource: 'detected' };
+  if (secondOver12) return { dateOrder: 'mdy', dateOrderSource: 'detected' };
+  return { dateOrder: 'dmy', dateOrderSource: 'assumed' };
 }
 
 /**
  * Parses a WhatsApp export into messages (newest 100,000 only). Two passes over the text, no copy of it:
  * pass 1 stores counts, pass 2 builds messages straight into a ring. The group title is read from every line, before the cap.
  */
-export function parseChatText(text: string, fileName: string, onProgress?: (p: ParseProgress) => void): ParsedChat {
+export function parseChatText(
+  text: string,
+  fileName: string,
+  onProgress?: (p: ParseProgress) => void,
+  options?: ParseOptions,
+): ParsedChat {
   let lastPct = -1;
   const report = (pct: number, count: number, force = false) => {
     if (!onProgress) return;
@@ -285,8 +392,10 @@ export function parseChatText(text: string, fileName: string, onProgress?: (p: P
   };
   report(0, 0, true);
 
-  const { dayFirst, headers, prefixCounts } = sniff(text, report);
+  const { firstOver12, secondOver12, hasDayMonthDates, headers, prefixCounts } = sniff(text, report);
   if (headers === 0) throw new ChatFileError('not-chat');
+  const { dateOrder, dateOrderSource } = decideDateOrder(firstOver12, secondOver12, hasDayMonthDates, options?.dateOrder);
+  const dayFirst = dateOrder === 'dmy';
 
   const ring: ChatMessage[] = [];
   let ringStart = 0;
@@ -312,7 +421,7 @@ export function parseChatText(text: string, fileName: string, onProgress?: (p: P
 
   let current: Pending | null = null;
   eachLine(text, (raw, end) => {
-    const line = raw.replace(HIDDEN_CHARS, '');
+    const line = HIDDEN_TEST.test(raw) ? raw.replace(HIDDEN_CHARS, '') : raw;
     const header = matchHeader(line);
     const ts = header ? toDate(header, dayFirst) : null;
     if (header && ts) {
@@ -324,11 +433,14 @@ export function parseChatText(text: string, fileName: string, onProgress?: (p: P
         if (info.group) iosGroup = info.group;
         let sender = info.sender;
         if (sender) sender = senders.get(sender) ?? (senders.set(sender, sender), sender);
-        current = { ts, sender, text: info.text };
+        current = { ts, sender, text: info.text, mentions: null };
+        if (sender && raw.includes('@')) addMentions(current, rawAfter(raw, line.length - info.text.length));
         datedFound++;
       }
-    } else if (current) current.text += `\n${line}`;
-    else if (line.trim()) current = { ts: null, sender: '', text: line };
+    } else if (current) {
+      current.text += `\n${line}`;
+      if (current.sender && raw.includes('@')) addMentions(current, raw);
+    } else if (line.trim()) current = { ts: null, sender: '', text: line, mentions: null };
     report(SNIFF_SHARE + ((100 - SNIFF_SHARE) * end) / total, found);
   });
   const last = current as Pending | null;
@@ -346,6 +458,8 @@ export function parseChatText(text: string, fileName: string, onProgress?: (p: P
     messages,
     groupTitle: titleFromFileName(fileName) ?? lastRename ?? iosGroup ?? DEFAULT_TITLE,
     totalFound,
+    dateOrder,
+    dateOrderSource,
   };
 }
 

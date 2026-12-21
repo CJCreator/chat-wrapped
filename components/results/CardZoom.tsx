@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { renderCard } from '@/lib/export';
 
 interface CardZoomProps {
+  n: number;
   title: string;
   cacheKey: string;
   getCard: () => HTMLElement | null;
@@ -13,7 +14,7 @@ interface CardZoomProps {
 }
 
 /** Tap a card to see the exact PNG that would be exported, full screen. */
-export function CardZoom({ title, cacheKey, getCard, disabled, children }: CardZoomProps) {
+export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: CardZoomProps) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
@@ -50,9 +51,10 @@ export function CardZoom({ title, cacheKey, getCard, disabled, children }: CardZ
       <button
         type="button"
         aria-label={`Open ${title} full screen`}
+        aria-describedby={`card-${n}`}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="block w-full cursor-zoom-in text-left disabled:cursor-default"
+        className="block w-full cursor-zoom-in text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-default"
       >
         {children}
       </button>
@@ -68,7 +70,7 @@ export function CardZoom({ title, cacheKey, getCard, disabled, children }: CardZ
               ref={closeRef}
               type="button"
               onClick={() => setOpen(false)}
-              className="min-h-11 rounded-xl border border-line bg-card px-5 text-sm font-semibold text-ink hover:bg-elev"
+              className="min-h-11 rounded-xl border border-line bg-card px-5 text-sm font-semibold text-ink hover:bg-elev focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
             >
               Close
             </button>

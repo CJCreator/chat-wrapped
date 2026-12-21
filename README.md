@@ -1,6 +1,6 @@
 # Chat Wrapped
 
-Turn a WhatsApp chat export into six shareable "Wrapped" cards. Everything runs in your browser: the chat is never uploaded.
+Turn a WhatsApp chat export into shareable "Wrapped" cards. Everything runs in your browser: the chat is never uploaded.
 
 **Try it:** https://chat-wrapped-26.vercel.app
 
@@ -8,7 +8,7 @@ Turn a WhatsApp chat export into six shareable "Wrapped" cards. Everything runs 
 
 ## What you get
 
-Drop in a chat export and get six cards, each as a PNG sized for a post (1080×1350) or a story (1080×1920):
+Drop in a chat export and get a set of cards, each as a PNG sized for a post (1080×1350) or a story (1080×1920):
 
 1. **The Overview** — total messages, active days, members.
 2. **The Chatterbox** — who sent the most, with an "Others" row for big groups.
@@ -16,6 +16,11 @@ Drop in a chat export and get six cards, each as a PNG sized for a post (1080×1
 4. **The Vibe Check** — top emojis, funniest member, most-used words.
 5. **Always on Call** — who revives a quiet chat and who replies fastest.
 6. **The Hall of Fame** — the longest message and the longest silence.
+7. **Group Awards** — The Ghost, Conversation Killer, Media Hoarder, Link Dropper and Most Mentioned, each with a one-line roast.
+8. **Duo of the Year** — the pair with the most back-and-forth.
+9. **Year in Months** — a month-by-month bar chart with the busiest and quietest month.
+
+Pick yourself from the member list to get a personal card, **Your year in the chat**. You can also rename the cover card, add a group photo (it stays on your device) and choose an accent colour, and leave any card out of "Share all" or "Download all".
 
 You can switch between the latest year and all time, pick a theme (dark, neon, pastel), and hide names (first name, initials, or a full mask that also hides quoted text and top words). Phone numbers are always masked.
 
@@ -84,7 +89,7 @@ The build is a plain static site in `out/`, so any static host works. On Vercel,
 | Path | What it holds |
 |---|---|
 | `app/` | Pages, global styles and theme colours |
-| `components/cards/` | The six cards |
+| `components/cards/` | The cards |
 | `components/landing/`, `components/results/` | Home screen, export guide, results screen |
 | `lib/parse.ts`, `lib/readFile.ts` | Reading `.txt`/`.zip` exports into messages |
 | `lib/stats.ts`, `lib/anonymize.ts` | The numbers on the cards, and name hiding |

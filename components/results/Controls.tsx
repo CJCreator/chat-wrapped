@@ -36,7 +36,7 @@ function Segmented<T extends string>({ label, value, items, disabled, onChange }
             disabled={disabled}
             aria-pressed={item.value === value}
             onClick={() => onChange(item.value)}
-            className={`min-h-11 flex-1 rounded-[10px] px-3 text-sm font-semibold transition disabled:opacity-50 ${
+            className={`min-h-11 flex-1 rounded-[10px] px-3 text-sm font-semibold transition outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50 ${
               item.value === value ? 'bg-green text-bg' : 'text-mut hover:text-ink'
             }`}
           >
@@ -69,7 +69,7 @@ export function Controls({ options, onChange, disabled, className = '' }: Contro
           value={options.anonymizeMode}
           disabled={disabled}
           onChange={(e) => set('anonymizeMode', e.target.value as WrapOptions['anonymizeMode'])}
-          className="min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink disabled:opacity-50"
+          className="min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50"
         >
           {ANONYMIZE.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>

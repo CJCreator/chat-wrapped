@@ -5,14 +5,16 @@ import { SITE_HOST } from '@/lib/site';
 export type Accent = 'a1' | 'a2' | 'a3'; // green, purple, yellow (theme-swappable)
 
 /** 400 px wide; 500 tall (post) or 1920/2.7 tall (story). Export at pixelRatio 2.7 → 1080×1350 / 1080×1920. */
-export function CardShell({ id, eyebrow, accent, headline, format = 'post', children }: {
-  id: string; eyebrow: string; accent: Accent; headline: string; format?: CardFormat; children: React.ReactNode;
+export function CardShell({ id, eyebrow, accent, headline, format = 'post', label, children }: {
+  id: string; eyebrow: string; accent: Accent; headline: string; format?: CardFormat; label: string; children: React.ReactNode;
 }) {
   const story = format === 'story';
   return (
     <div
       id={id}
       data-card
+      role="img"
+      aria-label={label}
       data-format={format}
       style={{ width: CARD_W, height: story ? STORY_H : POST_H }}
       className="flex flex-col gap-4 overflow-hidden rounded-[28px] border border-[var(--c-line)] bg-[var(--c-card)] p-7 text-[color:var(--c-ink)]"

@@ -27,8 +27,13 @@ export function AlwaysOnCallCard({ stats: s, nameOf, format }: CardProps) {
   const replies = (name: string) => s.replyCounts?.[name] ?? 0;
   const starts = (name: string) => s.conversationStarters[name] ?? 0;
 
+  const parts = [
+    reviver && `chat reviver ${nameOf(reviver[0])} with ${count} ${reviver[1] === 1 ? 'restart' : 'restarts'}`,
+    fast && `fastest responder ${nameOf(fast[0])}, median reply ${time}`,
+  ].filter(Boolean);
+  const label = parts.length > 0 ? `Always on call card: ${parts.join('; ')}.` : 'Always on call card: not enough data yet.';
   return (
-    <CardShell id="card-5" eyebrow="05 · Conversation Starter" accent="a1" headline="Always on call." format={format}>
+    <CardShell id="card-5" eyebrow="05 · Conversation Starter" accent="a1" headline="Always on call." format={format} label={label}>
       <div data-vs className="relative grid min-h-0 flex-1 grid-cols-2 gap-3">
         {reviver ? (
           <div className={COL} style={{ borderColor: 'var(--c-a1)', background: 'var(--c-panel1)' }}>

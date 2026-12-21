@@ -23,8 +23,21 @@ export const hinglishStopwords = new Set<string>([
   'kyun', 'ki', 'ke', 'ka', 'ko', 'se', 'mein', 'main', 'mera', 'meri', 'mere', 'tera',
   'teri', 'tu', 'tum', 'aap', 'woh', 'yeh', 'ye', 'wo', 'us', 'bhi', 'abhi', 'kar',
   'karo', 'karna', 'kal', 'aur', 'lekin', 'toh', 'na', 'haan', 'accha', 'achha', 'theek',
-  'bas', 'bhai', 'yaar', 'arre', 'kuch', 'koi', 'sab', 'wala', 'wali', 'liye', 'pe',
+  'bas', 'arre', 'kuch', 'koi', 'sab', 'wala', 'wali', 'liye', 'pe',
   'par', 'hi', 'to', 'kaise', 'kab', 'kahan', 'kaha', 'ab', 'jab', 'tab', 'sirf', 'phir',
   'wahan', 'yahan', 'mujhe', 'hum', 'apna', 'apni', 'pehle', 'baad', 'bahut', 'bohot',
   'sach', 'hua', 'hue', 'raha', 'rahi', 'rahe',
+  'nhi', 'nai', 'kr', 'krna', 'kro', 'rha', 'rhi', 'rhe', 'gaya', 'gayi', 'gaye', 'gya', 'diya', 'kiya',
+  'hoga', 'hogi', 'karke', 'karta', 'karti', 'karte', 'sakta', 'sakte', 'sakti', 'chahiye', 'unka', 'uska',
+  'iska', 'apne', 'wale', 'isko', 'usko', 'unko', 'jo', 'jaise', 'waise', 'tujhe', 'hume', 'humein', 'tumhe',
+  'acha', 'thik', 'okk', 'hmm', 'soo',
+  // Devanagari
+  'है', 'हैं', 'तो', 'के', 'का', 'की', 'को', 'से', 'भी', 'नहीं', 'क्या', 'में', 'और', 'था', 'थी', 'थे', 'हो',
+  'हूँ', 'ये', 'वो', 'कि', 'पर', 'ही', 'तुम', 'आप', 'मैं', 'हम', 'एक', 'कर', 'रहा', 'रही', 'रहे', 'गया', 'गई',
+]);
+
+/** Titles and kin words people save in contact names ("Rohan Bhai"). Name hiding never treats them as part of a name. */
+export const nameHonorifics = new Set<string>([
+  'bhai', 'bhaiya', 'bhaiyya', 'didi', 'sir', 'madam', 'maam', 'uncle', 'aunty', 'anty',
+  'bro', 'sis', 'dada', 'chacha', 'mama', 'mami', 'kaka', 'kaki', 'ji',
 ]);

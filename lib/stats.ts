@@ -1,34 +1,18 @@
+import { computeAwards } from "./awards";
+import { duoOfTheYear } from "./duo";
+import { monthlyActivity } from "./months";
+import { dayIndex, HOUR_MS, inRangeSorted, peopleOf, rosterOf } from "./range";
 import type { ChatMessage, ChatPersonality, ChatStatsView, DateRange } from "./types";
-import { englishStopwords, hinglishStopwords } from "./stopwords";
+import { createWordTally, forEachEmoji, laughCount } from "./words";
 
-const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
 const SIX_HOURS = 6 * HOUR_MS;
 const MIN_REPLY = 2 * 60_000;
 const MAX_REPLY = 12 * HOUR_MS;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LAUGH_WORDS = /\b(?:(?:ha){2,}h?|haha+|lol|lmao|rofl)\b/gi;
-const LAUGH_EMOJI = /[😂🤣😭💀]/gu;
-const LINK = /(?:https?:\/\/|www\.)\S+/gi;
-// A grapheme is an emoji when it looks pictographic (or is a flag or keycap) AND is shown as an emoji.
-// This keeps flags, keycaps and ZWJ sequences whole, and ignores plain-text symbols such as (c), (R) and TM.
-const EMOJI_SHAPE = /\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|\u20E3/u;
-const EMOJI_SHOWN = /\p{Emoji_Presentation}|\uFE0F|\p{Regional_Indicator}|\u20E3/u;
 const MIN_REPLIES_FOR_MEDIAN = 3;
 const MIN_FOR_PERSONALITY = 200;
-
-/** Calendar-day index in local time, so streaks and active days follow the reader's clock. */
-const dayIndex = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS);
-
-/** Latest year = 365 calendar days ending on the last message's day, local time. Matches `rangeLabel`. */
-function inRange(messages: ChatMessage[], dateRange: DateRange): ChatMessage[] {
-  const real = messages.filter((m) => !m.isSystemMessage);
-  if (dateRange === "all-time" || real.length === 0) return real;
-  const last = real.reduce((max, m) => (m.timestamp > max ? m.timestamp : max), real[0].timestamp);
-  const cutoff = new Date(last.getFullYear(), last.getMonth(), last.getDate() - 364).getTime();
-  return real.filter((m) => m.timestamp.getTime() >= cutoff);
-}
+const NON_ASCII = /[^\x00-\x7f]/;
 
 function rangeLabel(msgs: ChatMessage[]): string {
   if (msgs.length === 0) return "";
@@ -67,7 +51,7 @@ function argMax(values: number[]): number {
 }
 
 export function computeStats(messages: ChatMessage[], dateRange: DateRange): ChatStatsView {
-  const msgs = inRange(messages, dateRange).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+  const msgs = inRangeSorted(messages, dateRange);
 
   const senders = [...new Set(msgs.map((m) => m.sender))];
   const zeros = () => Object.fromEntries(senders.map((s) => [s, 0])) as Record<string, number>;
@@ -82,8 +66,8 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
   const weekHourCounts = Array.from({ length: 7 }, () => new Array<number>(24).fill(0));
   const days = new Set<number>();
   const replyGaps: Record<string, number[]> = Object.fromEntries(senders.map((s) => [s, []]));
-  const emojiCounts = new Map<string, number>();
-  const wordCounts = new Map<string, number>();
+  const emojiTexts: string[] = [];
+  const words = createWordTally();
   const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const countGraphemes = (text: string) => {
     let n = 0;
@@ -153,17 +137,17 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
       if (!longestMessage || length > longestMessage.length) longestMessage = { sender: m.sender, text: m.content, length };
     }
 
-    laughScores[m.sender] += (m.content.match(LAUGH_WORDS)?.length ?? 0) + (m.content.match(LAUGH_EMOJI)?.length ?? 0);
-
-    for (const { segment } of graphemes.segment(m.content)) {
-      if (EMOJI_SHAPE.test(segment) && EMOJI_SHOWN.test(segment)) bump(emojiCounts, segment);
-    }
-
-    for (const raw of m.content.replace(LINK, " ").toLowerCase().split(/[^\p{L}\p{M}]+/u)) {
-      if (raw.length < 3 || englishStopwords.has(raw) || hinglishStopwords.has(raw)) continue;
-      bump(wordCounts, raw);
-    }
+    laughScores[m.sender] += laughCount(m.content);
+    // Emoji are never plain ASCII, so only the tail from just before the first non-ASCII character can hold one
+    // (one back, for a keycap's digit). Segmenting is slow per call, so the tails are joined and segmented once:
+    // a newline always breaks a grapheme, so each message segments exactly as it would alone.
+    const at = m.content.search(NON_ASCII);
+    if (at >= 0) emojiTexts.push(m.content.slice(Math.max(0, at - 1)));
+    words.add(m.content);
   });
+
+  const emojiCounts = new Map<string, number>();
+  forEachEmoji(emojiTexts.join("\n"), (emoji) => bump(emojiCounts, emoji));
 
   let streak = 0;
   let longest = 0;
@@ -201,7 +185,7 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
       senders.filter((s) => replyGaps[s].length >= MIN_REPLIES_FOR_MEDIAN).map((s) => [s, median(replyGaps[s])]),
     ),
     topEmojis: top(emojiCounts).map(([emoji, count]) => ({ emoji, count })),
-    topWords: top(wordCounts, 10).map(([word, count]) => ({ word, count })),
+    topWords: words.top(10),
     laughScores,
     longestMessage,
     longestSilence: silence && silence.durationHours >= 1 ? silence : null,
@@ -213,5 +197,10 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
     personality,
     doubleTextChampion: manySenders && topRun && topRun.run >= 3 ? topRun : null,
     replyCounts: manySenders ? replyCounts : null,
+    people: peopleOf(rosterOf(messages), messagesBySender),
+    awards: computeAwards(msgs, messagesBySender),
+    duo: duoOfTheYear(msgs),
+    months: monthlyActivity(msgs),
+    personal: null,
   };
 }

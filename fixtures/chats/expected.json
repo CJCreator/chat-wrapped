@@ -1,0 +1,368 @@
+{
+  "android-24h-dmy.txt": {
+    "messages": 1505,
+    "members": 9,
+    "memberList": [
+      "+91 98765 00001",
+      "Aarav",
+      "Ananya",
+      "Kavya",
+      "Meera",
+      "Priyadarshini Venkataraghavan",
+      "Rohan",
+      "Tanvi",
+      "Vikram"
+    ],
+    "media": 70,
+    "systemLines": 10,
+    "olderSkipped": 0,
+    "continuationLines": 28,
+    "dateOrder": "dmy",
+    "dateOrderSource": "detected",
+    "planted": {
+      "duo": [
+        "Ananya",
+        "Kavya"
+      ],
+      "ghost": "Tanvi",
+      "killer": "Rohan",
+      "linkDropper": "Vikram",
+      "mostMentioned": "Priyadarshini Venkataraghavan",
+      "mediaHoarder": "Meera",
+      "busiestMonth": "2026-08",
+      "quietestMonth": "2026-03"
+    },
+    "measured": {
+      "latest-year": {
+        "rangeLabel": "Dec 27, 2025 – Dec 20, 2026",
+        "messages": 1314,
+        "topSender": "Ananya",
+        "duo": {
+          "pair": [
+            "Ananya",
+            "Kavya"
+          ],
+          "exchanges": 270,
+          "sharePct": 57
+        },
+        "ghost": {
+          "sender": "Tanvi",
+          "ignoredPct": 100,
+          "ignored": 124,
+          "chances": 124
+        },
+        "killer": {
+          "sender": "Rohan",
+          "count": 76
+        },
+        "linkDropper": {
+          "sender": "Vikram",
+          "count": 29
+        },
+        "mostMentioned": {
+          "sender": "Priyadarshini Venkataraghavan",
+          "count": 28
+        },
+        "mediaHoarder": {
+          "sender": "Meera",
+          "count": 29,
+          "byType": {
+            "photo": 7,
+            "video": 4,
+            "sticker": 4,
+            "voice": 8,
+            "doc": 2,
+            "other": 4
+          }
+        },
+        "busiestMonth": {
+          "month": "2026-08",
+          "count": 188
+        },
+        "quietestMonth": {
+          "month": "2026-03",
+          "count": 8
+        }
+      },
+      "all-time": {
+        "rangeLabel": "Nov 1, 2025 – Dec 20, 2026",
+        "messages": 1505,
+        "topSender": "Kavya",
+        "duo": {
+          "pair": [
+            "Ananya",
+            "Kavya"
+          ],
+          "exchanges": 317,
+          "sharePct": 56
+        },
+        "ghost": {
+          "sender": "Tanvi",
+          "ignoredPct": 100,
+          "ignored": 135,
+          "chances": 135
+        },
+        "killer": {
+          "sender": "Rohan",
+          "count": 86
+        },
+        "linkDropper": {
+          "sender": "Vikram",
+          "count": 32
+        },
+        "mostMentioned": {
+          "sender": "Priyadarshini Venkataraghavan",
+          "count": 30
+        },
+        "mediaHoarder": {
+          "sender": "Meera",
+          "count": 31,
+          "byType": {
+            "photo": 9,
+            "video": 4,
+            "sticker": 4,
+            "voice": 8,
+            "doc": 2,
+            "other": 4
+          }
+        },
+        "busiestMonth": {
+          "month": "2026-08",
+          "count": 188
+        },
+        "quietestMonth": {
+          "month": "2026-03",
+          "count": 8
+        }
+      }
+    }
+  },
+  "ios-12h-mdy.txt": {
+    "messages": 789,
+    "members": 7,
+    "memberList": [
+      "Aarav",
+      "Ananya",
+      "Kavya",
+      "Meera",
+      "Priyadarshini Venkataraghavan",
+      "Rohan",
+      "Vikram"
+    ],
+    "media": 62,
+    "systemLines": 12,
+    "olderSkipped": 0,
+    "continuationLines": 19,
+    "dateOrder": "mdy",
+    "dateOrderSource": "detected",
+    "planted": {
+      "duo": [
+        "Aarav",
+        "Ananya"
+      ],
+      "mediaHoarder": "Vikram",
+      "mostMentioned": "Kavya"
+    },
+    "measured": {
+      "latest-year": {
+        "rangeLabel": "Jun 1 – Dec 28, 2025",
+        "messages": 789,
+        "topSender": "Ananya",
+        "duo": {
+          "pair": [
+            "Aarav",
+            "Ananya"
+          ],
+          "exchanges": 110,
+          "sharePct": 40
+        },
+        "ghost": {
+          "sender": "Priyadarshini Venkataraghavan",
+          "ignoredPct": 48,
+          "ignored": 108,
+          "chances": 225
+        },
+        "killer": {
+          "sender": "Ananya",
+          "count": 27
+        },
+        "linkDropper": null,
+        "mostMentioned": {
+          "sender": "Kavya",
+          "count": 17
+        },
+        "mediaHoarder": {
+          "sender": "Vikram",
+          "count": 42,
+          "byType": {
+            "photo": 7,
+            "video": 14,
+            "sticker": 8,
+            "voice": 6,
+            "doc": 7,
+            "other": 0
+          }
+        },
+        "busiestMonth": {
+          "month": "2025-12",
+          "count": 152
+        },
+        "quietestMonth": {
+          "month": "2025-11",
+          "count": 80
+        }
+      },
+      "all-time": {
+        "rangeLabel": "Jun 1 – Dec 28, 2025",
+        "messages": 789,
+        "topSender": "Ananya",
+        "duo": {
+          "pair": [
+            "Aarav",
+            "Ananya"
+          ],
+          "exchanges": 110,
+          "sharePct": 40
+        },
+        "ghost": {
+          "sender": "Priyadarshini Venkataraghavan",
+          "ignoredPct": 48,
+          "ignored": 108,
+          "chances": 225
+        },
+        "killer": {
+          "sender": "Ananya",
+          "count": 27
+        },
+        "linkDropper": null,
+        "mostMentioned": {
+          "sender": "Kavya",
+          "count": 17
+        },
+        "mediaHoarder": {
+          "sender": "Vikram",
+          "count": 42,
+          "byType": {
+            "photo": 7,
+            "video": 14,
+            "sticker": 8,
+            "voice": 6,
+            "doc": 7,
+            "other": 0
+          }
+        },
+        "busiestMonth": {
+          "month": "2025-12",
+          "count": 152
+        },
+        "quietestMonth": {
+          "month": "2025-11",
+          "count": 80
+        }
+      }
+    }
+  },
+  "two-person.txt": {
+    "messages": 414,
+    "members": 2,
+    "memberList": [
+      "Aarav",
+      "Priyadarshini Venkataraghavan"
+    ],
+    "media": 7,
+    "systemLines": 10,
+    "olderSkipped": 0,
+    "continuationLines": 10,
+    "dateOrder": "dmy",
+    "dateOrderSource": "assumed",
+    "planted": {
+      "duo": [
+        "Priyadarshini Venkataraghavan",
+        "Aarav"
+      ],
+      "ghost": null
+    },
+    "measured": {
+      "latest-year": {
+        "rangeLabel": "Jan 1 – Jun 12, 2026",
+        "messages": 414,
+        "topSender": "Priyadarshini Venkataraghavan",
+        "duo": {
+          "pair": [
+            "Aarav",
+            "Priyadarshini Venkataraghavan"
+          ],
+          "exchanges": 262,
+          "sharePct": 100
+        },
+        "ghost": null,
+        "killer": {
+          "sender": "Aarav",
+          "count": 28
+        },
+        "linkDropper": null,
+        "mostMentioned": null,
+        "mediaHoarder": {
+          "sender": "Aarav",
+          "count": 5,
+          "byType": {
+            "photo": 0,
+            "video": 1,
+            "sticker": 2,
+            "voice": 0,
+            "doc": 0,
+            "other": 2
+          }
+        },
+        "busiestMonth": {
+          "month": "2026-06",
+          "count": 108
+        },
+        "quietestMonth": {
+          "month": "2026-03",
+          "count": 44
+        }
+      },
+      "all-time": {
+        "rangeLabel": "Jan 1 – Jun 12, 2026",
+        "messages": 414,
+        "topSender": "Priyadarshini Venkataraghavan",
+        "duo": {
+          "pair": [
+            "Aarav",
+            "Priyadarshini Venkataraghavan"
+          ],
+          "exchanges": 262,
+          "sharePct": 100
+        },
+        "ghost": null,
+        "killer": {
+          "sender": "Aarav",
+          "count": 28
+        },
+        "linkDropper": null,
+        "mostMentioned": null,
+        "mediaHoarder": {
+          "sender": "Aarav",
+          "count": 5,
+          "byType": {
+            "photo": 0,
+            "video": 1,
+            "sticker": 2,
+            "voice": 0,
+            "doc": 0,
+            "other": 2
+          }
+        },
+        "busiestMonth": {
+          "month": "2026-06",
+          "count": 108
+        },
+        "quietestMonth": {
+          "month": "2026-03",
+          "count": 44
+        }
+      }
+    }
+  }
+}

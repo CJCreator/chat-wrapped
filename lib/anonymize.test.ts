@@ -28,6 +28,11 @@ function makeStats(): ChatStatsView {
     personality: null,
     doubleTextChampion: null,
     replyCounts: null,
+    people: [],
+    awards: { ghost: null, killer: null, mediaHoarder: null, linkDropper: null, mostMentioned: null },
+    duo: null,
+    months: { counts: [], busiest: null, quietest: null },
+    personal: null,
   };
 }
 
@@ -234,6 +239,175 @@ describe("applyAnonymization", () => {
     const out = applyAnonymization(stats, "first");
     expect(performance.now() - start).toBeLessThan(200);
     expect(new Set(Object.keys(out.messagesBySender)).size).toBe(2000);
+  });
+
+  describe("new fields (people, awards, duo, months, personal)", () => {
+    const REAL_NAMES = /zubin|rao|neha|iyer|arjun|9876500001/i;
+
+    function makeNewFieldStats(): ChatStatsView {
+      return {
+        ...makeStats(),
+        groupTitle: "Weekend plans",
+        messagesBySender: { Priya: 9, "+91 98765 00001": 4 },
+        conversationStarters: {},
+        medianReplyTimeSeconds: {},
+        laughScores: {},
+        mediaCount: {},
+        linkCount: {},
+        longestMessage: null,
+        longestSilence: null,
+        doubleTextChampion: null,
+        replyCounts: null,
+        topWords: [],
+        // Each real name below appears in exactly one new field and nowhere else.
+        people: [
+          { id: 0, name: "Priya", messages: 9 },
+          { id: 1, name: "+91 98765 00001", messages: 4 },
+          { id: 2, name: "Zubin Rao", messages: 3 },
+        ],
+        awards: {
+          ghost: { sender: "+91 98765 00001", ignoredPct: 40, ignored: 4, chances: 10 },
+          killer: null,
+          mediaHoarder: {
+            sender: "Priya",
+            count: 7,
+            byType: { photo: 4, video: 1, sticker: 1, voice: 1, doc: 0, other: 0 },
+          },
+          linkDropper: null,
+          mostMentioned: { sender: "Neha Iyer", count: 5 },
+        },
+        duo: { a: "Priya", b: "Arjun", exchanges: 12, sharePct: 60 },
+        months: {
+          counts: [{ month: "2026-01", count: 5 }, { month: "2026-02", count: 8 }],
+          busiest: { month: "2026-02", count: 8 },
+          quietest: { month: "2026-01", count: 5 },
+        },
+        personal: {
+          id: 2,
+          name: "Zubin Rao",
+          messages: 3,
+          sharePct: 23,
+          rank: 3,
+          of: 3,
+          medianReplySeconds: 90,
+          chatsStarted: 1,
+          peakHour: 22,
+          favouriteEmoji: { emoji: "😂", count: 6 },
+          topWord: { word: "zubin", count: 4 },
+          longestMessageLength: 120,
+        },
+      };
+    }
+
+    it("leaks no real name in full mask, wherever the name appears", () => {
+      const out = applyAnonymization(makeNewFieldStats(), "mask");
+      expect(JSON.stringify(out)).not.toMatch(REAL_NAMES);
+      expect(out.personal?.name).toMatch(/^Member \d$/);
+      expect(out.awards.mostMentioned?.sender).toMatch(/^Member \d$/);
+      expect(out.duo?.b).toMatch(/^Member \d$/);
+      expect(out.personal?.topWord).toBeNull();
+    });
+
+    it("leaks no phone number in any mode", () => {
+      for (const mode of ["off", "first", "initials", "mask"] as const) {
+        const out = applyAnonymization(makeNewFieldStats(), mode);
+        expect(JSON.stringify(out)).not.toMatch(/98765/);
+        expect(out.people[1].name).toMatch(/^Member \d$/);
+        expect(out.awards.ghost?.sender).toBe(out.people[1].name);
+      }
+    });
+
+    it("names the same member the same way in every field", () => {
+      for (const mode of ["off", "first", "initials", "mask"] as const) {
+        const out = applyAnonymization(makeNewFieldStats(), mode);
+        expect(out.personal?.name).toBe(out.people[2].name);
+        expect(out.awards.mediaHoarder?.sender).toBe(out.people[0].name);
+        expect(out.duo?.a).toBe(out.people[0].name);
+      }
+    });
+
+    it("first shortens Zubin Rao to Zubin in people and personal, and drops his name as top word", () => {
+      const out = applyAnonymization(makeNewFieldStats(), "first");
+      expect(out.people[2]).toEqual({ id: 2, name: "Zubin", messages: 3 });
+      expect(out.personal?.name).toBe("Zubin");
+      expect(out.personal?.topWord).toBeNull();
+      expect(out.duo?.b).toBe("Arjun");
+      expect(out.awards.mostMentioned?.sender).toBe("Neha");
+    });
+
+    it("initials uses initials everywhere", () => {
+      const out = applyAnonymization(makeNewFieldStats(), "initials");
+      expect(out.personal?.name).toBe("ZR");
+      expect(out.awards.mostMentioned?.sender).toBe("NI");
+      expect(out.duo?.b).toBe("A");
+      expect(out.personal?.topWord).toBeNull();
+    });
+
+    it("off keeps names, top word and every number as is", () => {
+      const input = makeNewFieldStats();
+      const out = applyAnonymization(input, "off");
+      expect(out.personal?.name).toBe("Zubin Rao");
+      expect(out.personal?.topWord).toEqual({ word: "zubin", count: 4 });
+      expect(out.personal?.favouriteEmoji).toEqual({ emoji: "😂", count: 6 });
+      expect(out.awards.mediaHoarder?.byType).toEqual(input.awards.mediaHoarder?.byType);
+      expect(out.duo).toEqual(input.duo);
+      expect(out.months).toEqual(input.months);
+      expect(out.people.map((p) => p.id)).toEqual([0, 1, 2]);
+      expect(out.personal?.id).toBe(2);
+    });
+
+    it("keeps an ordinary top word and the favourite emoji in first and mask", () => {
+      const input = makeNewFieldStats();
+      input.personal = { ...input.personal!, topWord: { word: "dinner", count: 4 } };
+      const first = applyAnonymization(input, "first");
+      expect(first.personal?.topWord).toEqual({ word: "dinner", count: 4 });
+      expect(first.personal?.favouriteEmoji).toEqual({ emoji: "😂", count: 6 });
+      const mask = applyAnonymization(input, "mask");
+      expect(mask.personal?.topWord).toBeNull();
+      expect(mask.personal?.favouriteEmoji).toEqual({ emoji: "😂", count: 6 });
+    });
+
+    it("keeps a null personal and null awards as null", () => {
+      const out = applyAnonymization(makeStats(), "mask");
+      expect(out.personal).toBeNull();
+      expect(out.duo).toBeNull();
+      expect(out.awards).toEqual({ ghost: null, killer: null, mediaHoarder: null, linkDropper: null, mostMentioned: null });
+    });
+
+    it("does not mutate the new fields of the input", () => {
+      const input = makeNewFieldStats();
+      applyAnonymization(input, "mask");
+      expect(input).toEqual(makeNewFieldStats());
+    });
+
+    it("fails if a name-bearing top-level field passes through untouched", () => {
+      const input = makeNewFieldStats();
+      const out = applyAnonymization(input, "mask") as unknown as Record<string, unknown>;
+      const inRecord = input as unknown as Record<string, unknown>;
+      const untouched = Object.keys(inRecord).filter(
+        (k) => REAL_NAMES.test(JSON.stringify(inRecord[k])) && JSON.stringify(out[k]) === JSON.stringify(inRecord[k]),
+      );
+      expect(untouched).toEqual([]);
+    });
+  });
+
+  it("does not treat honorifics as name parts: Rohan Bhai keeps 'bhai' in words and text", () => {
+    const text = "bhai chal, Rohan Bhai is here";
+    const stats: ChatStatsView = {
+      ...makeStats(),
+      messagesBySender: { "Rohan Bhai": 5, Priya: 3 },
+      conversationStarters: {},
+      medianReplyTimeSeconds: {},
+      laughScores: {},
+      mediaCount: {},
+      linkCount: {},
+      longestSilence: null,
+      longestMessage: { sender: "Priya", text, length: text.length },
+      topWords: [{ word: "bhai", count: 8 }, { word: "rohan", count: 3 }],
+    };
+    const out = applyAnonymization(stats, "first");
+    expect(out.topWords).toEqual([{ word: "bhai", count: 8 }]);
+    expect(out.longestMessage?.text).toBe("bhai chal, Rohan is here");
   });
 
   it("handles stats with no messages", () => {

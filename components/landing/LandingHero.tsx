@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Lock, Upload, X } from 'lucide-react';
+import { VerifyNote } from '@/components/VerifyNote';
 import { inAppBrowserName, openInBrowserUrl } from './isInAppBrowser';
 
 const subscribe = () => () => {};
@@ -92,7 +93,7 @@ export function LandingHero({
           Your group chat, <span className="text-green">Wrapped.</span>
         </h1>
         <p className="mt-5 max-w-[620px] text-[15px] text-mut md:text-[19px]">
-          Drop your WhatsApp export and get six shareable cards: who talks most, who replies fastest, and the
+          Drop your WhatsApp export and get shareable cards: who talks most, who replies fastest, and the
           funniest moments of the year.
         </p>
 
@@ -165,8 +166,9 @@ export function LandingHero({
         </ul>
       </main>
 
-      <footer className="px-5 py-6 text-center text-xs text-faint">
-        Not affiliated with WhatsApp. Made for fun, runs in your browser.
+      <footer className="flex flex-col items-center gap-3 px-5 py-6 text-center text-xs text-mut">
+        <VerifyNote />
+        <p>Not affiliated with WhatsApp. Made for fun, runs in your browser.</p>
       </footer>
     </div>
   );

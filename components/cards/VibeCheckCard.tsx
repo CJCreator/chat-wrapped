@@ -13,8 +13,14 @@ export function VibeCheckCard({ stats: s, nameOf, format }: CardProps) {
   const blockH = story ? [96, 72, 56] : [44, 34, 26];
   const words = s.topWords.slice(0, 3);
 
+  const parts = [
+    emojis.length > 0 && `top emojis ${emojis.slice(0, 3).map((e) => e.emoji).join(' ')}`,
+    funny && `funniest member ${nameOf(funny[0])}`,
+    words.length > 0 && `top words ${words.map((w) => w.word).join(', ')}`,
+  ].filter(Boolean);
+  const label = parts.length > 0 ? `Vibe check card: ${parts.join('; ')}.` : 'Vibe check card: not enough data yet.';
   return (
-    <CardShell id="card-4" eyebrow="04 · The Vibe Check" accent="a3" headline="The official vibe check." format={format}>
+    <CardShell id="card-4" eyebrow="04 · The Vibe Check" accent="a3" headline="The official vibe check." format={format} label={label}>
       {emojis.length === 0 ? (
         <Empty>No emojis in this chat. Very serious people.</Empty>
       ) : (

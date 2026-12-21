@@ -18,14 +18,14 @@ function readPngDimensions(filePath: string): { width: number; height: number } 
 }
 
 test.describe('WhatsApp Chat Wrapped flows', () => {
-  test('1. Sample flow renders six cards and all results controls', async ({ page }) => {
+  test('1. Sample flow renders nine cards and all results controls', async ({ page }) => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Try with sample group chat' }).click();
 
     const cards = page.locator('[data-card]');
-    await expect(cards).toHaveCount(6);
-    for (let i = 0; i < 6; i++) {
+    await expect(cards).toHaveCount(9);
+    for (let i = 0; i < 9; i++) {
       await expect(cards.nth(i)).toBeVisible();
     }
 
@@ -35,15 +35,15 @@ test.describe('WhatsApp Chat Wrapped flows', () => {
     await expect(page.getByLabel('Hide names')).toBeVisible();
   });
 
-  test('2. Upload flow parses android-dmy-24h.txt and displays six cards with group title', async ({ page }) => {
+  test('2. Upload flow parses android-dmy-24h.txt and displays nine cards with group title', async ({ page }) => {
     await page.goto('/');
 
     const fixturePath = path.resolve(process.cwd(), 'fixtures/parse/android-dmy-24h.txt');
     await page.getByTestId('chat-file-input').setInputFiles(fixturePath);
 
     const cards = page.locator('[data-card]');
-    await expect(cards).toHaveCount(6);
-    for (let i = 0; i < 6; i++) {
+    await expect(cards).toHaveCount(9);
+    for (let i = 0; i < 9; i++) {
       await expect(cards.nth(i)).toBeVisible();
     }
 

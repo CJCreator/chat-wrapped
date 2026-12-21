@@ -24,9 +24,9 @@
 /* Cards read these so themes swap per card. Mirrors lib/theme.ts: change both together. Dark is the default. */
 :root, [data-theme="dark"] {
   --c-bg: #0B141A; --c-card: #111B21; --c-elev: #1B2A31; --c-line: #233138;
-  --c-ink: #E9EDEF; --c-mut: #8696A0; --c-faint: #53656F;
+  --c-ink: #E9EDEF; --c-mut: #8696A0; --c-faint: #7F949F;
   --c-a1: #25D366; --c-a2: #A855F7; --c-a3: #FACC15;
-  --c-a1-ink: #25D366; --c-a2-ink: #A855F7; --c-a3-ink: #FACC15;
+  --c-a1-ink: #25D366; --c-a2-ink: #B46DF8; --c-a3-ink: #FACC15;
   --c-a2-soft: #D8B4FE;
   --c-on-a1: #0B141A; --c-on-a3: #1A1500;
   --c-bar-quiet: #2A3A42;
@@ -34,7 +34,7 @@
 }
 [data-theme="neon"] {
   --c-bg: #05010F; --c-card: #0E0720; --c-elev: #1A0F36; --c-line: #2E1B5E;
-  --c-ink: #F5F0FF; --c-mut: #B5A9D6; --c-faint: #8B7FB5;
+  --c-ink: #F5F0FF; --c-mut: #B5A9D6; --c-faint: #9185B9;
   --c-a1: #00F5A0; --c-a2: #FF2BD6; --c-a3: #FFE600;
   --c-a1-ink: #00F5A0; --c-a2-ink: #FF2BD6; --c-a3-ink: #FFE600;
   --c-a2-soft: #FF8BE8;
@@ -44,9 +44,9 @@
 }
 [data-theme="pastel"] {
   --c-bg: #FFF8F1; --c-card: #FFFFFF; --c-elev: #F4EDE6; --c-line: #E8DED3;
-  --c-ink: #2B2B33; --c-mut: #6B6B78; --c-faint: #837E8C;
+  --c-ink: #2B2B33; --c-mut: #696975; --c-faint: #6C6874;
   --c-a1: #4CC38A; --c-a2: #B58CFF; --c-a3: #FFC857;
-  --c-a1-ink: #14804F; --c-a2-ink: #7A45D6; --c-a3-ink: #8A5A00;
+  --c-a1-ink: #13774A; --c-a2-ink: #7A45D6; --c-a3-ink: #8A5A00;
   --c-a2-soft: #6D3BC7;
   --c-on-a1: #06281A; --c-on-a3: #2B1D00;
   --c-bar-quiet: #D6CABD;

@@ -6,8 +6,13 @@ export function HallOfFameCard({ stats: s, nameOf, format }: CardProps) {
   const m = s.longestMessage, q = s.longestSilence;
   const gap = q ? silence(q.durationHours) : '';
   const story = format === 'story';
+  const parts = [
+    m && `longest message by ${nameOf(m.sender)}, ${nf(m.length)} characters`,
+    q && `longest silence ${gap}, broken by ${nameOf(q.endedBy)}`,
+  ].filter(Boolean);
+  const label = parts.length > 0 ? `Hall of fame card: ${parts.join('; ')}.` : 'Hall of fame card: not enough data yet.';
   return (
-    <CardShell id="card-6" eyebrow="06 · The Hall of Fame" accent="a2" headline="Unforgettable moments." format={format}>
+    <CardShell id="card-6" eyebrow="06 · The Hall of Fame" accent="a2" headline="Unforgettable moments." format={format} label={label}>
       {m ? (
         <div className="relative shrink-0 pb-1.5">
           <div data-bubble className="flex min-w-0 flex-col gap-2 rounded-[18px] bg-[var(--c-panel1)] px-[18px] py-3">

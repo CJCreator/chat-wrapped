@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { ChatFileError } from './errors';
-import { findGroupTitle, parseChat, parseChatText } from './parse';
+import { findGroupTitle, NO_MENTIONS, parseChat, parseChatText } from './parse';
 
 const ANDROID_24H = [
   '25/12/23, 18:05 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.',
@@ -187,6 +187,10 @@ const FIXTURES: Array<[string, number]> = [
   ['iso-24h.txt', 6],
   ['placeholders.txt', 16],
   ['tricky-lines.txt', 11],
+  ['mentions-android.txt', 7],
+  ['media-attached-android.txt', 11],
+  ['media-attached-ios.txt', 10],
+  ['ambiguous-dates.txt', 10],
 ];
 
 describe('fixtures drop no lines', () => {
@@ -327,6 +331,128 @@ describe('placeholders and system lines', () => {
     expect(messages[1].content).toBe('Ravi added Meera');
     expect(messages[2].isMediaOmitted).toBe(true);
     expect(groupTitle).toBe('Family');
+  });
+});
+
+describe('media types', () => {
+  const types = async (name: string) => (await parseChat(fixture(name))).map((m) => m.mediaType);
+
+  it('reads the type from Android file names and prefixes', async () => {
+    expect(await types('media-attached-android.txt')).toEqual([
+      'photo', 'video', 'sticker', 'voice', 'voice', 'doc', null, 'doc', 'photo', 'other', 'other',
+    ]);
+  });
+
+  it('reads the type from iOS attachment tags and omitted lines', async () => {
+    const msgs = await parseChat(fixture('media-attached-ios.txt'));
+    expect(msgs.map((m) => m.mediaType)).toEqual([
+      'photo', 'video', 'sticker', 'voice', 'video', 'doc', 'doc', 'other', 'photo', null,
+    ]);
+    expect(msgs.every((m) => m.isMediaOmitted)).toBe(true);
+  });
+
+  it('keeps non-media placeholders as media-omitted with no type', async () => {
+    const msgs = await parseChat(fixture('placeholders.txt'));
+    expect(msgs.map((m) => m.mediaType)).toEqual([
+      'other', 'photo', null, null, null, null, null, null, null, null, null, null, null, null, 'other', null,
+    ]);
+  });
+
+  it('maps every iOS omitted word', async () => {
+    const words = ['image', 'photo', 'video', 'GIF', 'sticker', 'audio', 'document', 'Contact card'];
+    const text = words.map((w, i) => `25/12/23, 18:0${i} - Asha: ${w} omitted`).join('\n');
+    const msgs = await parseChat(text);
+    expect(msgs.map((m) => m.mediaType)).toEqual(['photo', 'photo', 'video', 'video', 'sticker', 'voice', 'doc', null]);
+  });
+
+  it('gives plain text no media type', async () => {
+    const msgs = await parseChat(ANDROID_24H);
+    expect(msgs.map((m) => m.mediaType)).toEqual([null, null, 'other', null, null]);
+  });
+});
+
+describe('mentions', () => {
+  const mentionsOf = async () => (await parseChat(fixture('mentions-android.txt'))).map((m) => [...m.mentions]);
+
+  it('reads isolated names, phone numbers, plain @names and numbers with spaces', async () => {
+    const all = await mentionsOf();
+    expect(all[0]).toEqual(['Ravi Kumar', '919876543210']);
+    expect(all[1]).toEqual(['Ravi hi there']);
+    expect(all[5]).toEqual([]);
+  });
+
+  it('skips emails and finds mentions on continuation lines', async () => {
+    const all = await mentionsOf();
+    expect(all[2]).toEqual([]);
+    expect(all[3]).toEqual(['Meera']);
+    expect(all[4]).toEqual(['+91 98765 43210']);
+  });
+
+  it('shares one frozen empty array when there is no mention, and never scans system lines', async () => {
+    const msgs = await parseChat(fixture('mentions-android.txt'));
+    expect(msgs[2].mentions).toBe(NO_MENTIONS);
+    expect(msgs[5].mentions).toBe(NO_MENTIONS);
+    expect(msgs[6].mentions).toBe(NO_MENTIONS);
+    expect(Object.isFrozen(NO_MENTIONS)).toBe(true);
+    const system = await parseChat('25/12/23, 18:00 - Asha: hi\n25/12/23, 18:01 - Asha added @Ravi');
+    expect(system[1].isSystemMessage).toBe(true);
+    expect(system[1].mentions).toBe(NO_MENTIONS);
+  });
+
+  it('does not scan the sender name and ignores hidden marks before the message', async () => {
+    const msgs = await parseChat('[25/12/23, 18:00:00] ‎@Asha: ‎hello @⁨Ravi⁩');
+    expect(msgs[0].sender).toBe('@Asha');
+    expect([...msgs[0].mentions]).toEqual(['Ravi']);
+  });
+
+  it('counts a mention at the start of a message', async () => {
+    const msgs = await parseChat('25/12/23, 18:00 - Asha: @⁨Meera⁩ come');
+    expect([...msgs[0].mentions]).toEqual(['Meera']);
+  });
+});
+
+describe('date order', () => {
+  const run = (lines: string[], dateOrder?: 'dmy' | 'mdy') => parseChatText(lines.join('\n'), 'chat.txt', undefined, { dateOrder });
+
+  it('detects day-first from a first number over 12', () => {
+    const r = run(['13/01/24, 10:00 - Asha: a', '02/03/24, 10:00 - Asha: b']);
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['dmy', 'detected']);
+    expect(r.messages[1].timestamp).toEqual(new Date(2024, 2, 2, 10, 0));
+  });
+
+  it('detects month-first from a second number over 12', () => {
+    const r = run(['01/13/24, 10:00 - Asha: a', '02/03/24, 10:00 - Asha: b']);
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['mdy', 'detected']);
+    expect(r.messages[1].timestamp).toEqual(new Date(2024, 1, 3, 10, 0));
+  });
+
+  it('prefers day-first when both sides have a number over 12', () => {
+    const r = run(['13/01/24, 10:00 - Asha: a', '01/13/24, 10:00 - Asha: b', '02/03/24, 10:00 - Asha: c']);
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['dmy', 'detected']);
+  });
+
+  it('assumes day-first when every date is ambiguous', () => {
+    const r = parseChatText(fixture('ambiguous-dates.txt'), 'chat.txt');
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['dmy', 'assumed']);
+    expect(r.messages[0].timestamp).toEqual(new Date(2024, 1, 1, 9, 0));
+  });
+
+  it('needs no order when every header is year-first', () => {
+    const r = parseChatText(fixture('iso-24h.txt'), 'chat.txt');
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['dmy', 'not-needed']);
+  });
+
+  it('swaps an ambiguous file when month-first is chosen', () => {
+    const r = parseChatText(fixture('ambiguous-dates.txt'), 'chat.txt', undefined, { dateOrder: 'mdy' });
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['mdy', 'chosen']);
+    expect(r.messages[0].timestamp).toEqual(new Date(2024, 0, 2, 9, 0));
+  });
+
+  it('still reads a line whose first number is over 12 day-first when month-first is chosen', () => {
+    const r = run(['13/01/24, 10:00 - Asha: a', '02/03/24, 10:00 - Asha: b'], 'mdy');
+    expect([r.dateOrder, r.dateOrderSource]).toEqual(['mdy', 'chosen']);
+    expect(r.messages[0].timestamp).toEqual(new Date(2024, 0, 13, 10, 0));
+    expect(r.messages[1].timestamp).toEqual(new Date(2024, 1, 3, 10, 0));
   });
 });
 

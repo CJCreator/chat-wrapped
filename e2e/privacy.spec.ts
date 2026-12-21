@@ -61,13 +61,13 @@ test.describe('Privacy, security, and offline guarantees', () => {
       buffer: Buffer.from(chatWithPhones, 'utf8'),
     });
 
-    await expect(page.locator('[data-card]')).toHaveCount(6);
+    await expect(page.locator('[data-card]')).toHaveCount(9);
     await page.getByLabel('Hide names').selectOption('mask');
     await expect(page.locator('[data-cards-grid]')).toHaveAttribute('aria-busy', 'false');
 
     const phonePattern = /(?:\+?\d[\d\s\-()]{5,}\d|\b\d{7,}\b)/;
     const cards = page.locator('[data-card]');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const text = await cards.nth(i).innerText();
       expect(text, `Card ${i + 1} leaked phone-number text`).not.toMatch(phonePattern);
     }
@@ -134,7 +134,7 @@ test.describe('Privacy, security, and offline guarantees', () => {
       await page.reload();
       await expect(page.getByRole('heading', { name: /Your group chat/i })).toBeVisible();
       await page.getByRole('button', { name: 'Try with sample group chat' }).click();
-      await expect(page.locator('[data-card]')).toHaveCount(6);
+      await expect(page.locator('[data-card]')).toHaveCount(9);
     } finally {
       await context.setOffline(false);
     }

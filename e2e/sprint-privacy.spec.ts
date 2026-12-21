@@ -38,7 +38,7 @@ test.describe('Sprint privacy and pending controls', () => {
     expect(titleText).not.toMatch(/wa\.me/i);
 
     const cards = page.locator('[data-card]');
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const cardText = await cards.nth(i).innerText();
       expect(cardText, `Card ${i + 1} leaked name`).not.toMatch(/ravi|kumar|priya|प्रिया/i);
       expect(cardText, `Card ${i + 1} leaked 7+ digits`).not.toMatch(sevenDigitsAnyScript);

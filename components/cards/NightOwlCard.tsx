@@ -16,8 +16,11 @@ export function NightOwlCard({ stats: s, format }: CardProps) {
     if (v > grid[peakDay][peakHour]) { peakDay = d; peakHour = h; }
   }));
 
+  const label = max === 0
+    ? 'Night owl card: not enough data yet.'
+    : `Night owl card: peak hour ${hourLabel(s.busiestHour)}, busiest day ${DAYS[s.busiestDayOfWeek]}, longest streak ${nf(s.longestStreakDays)} ${s.longestStreakDays === 1 ? 'day' : 'days'}.`;
   return (
-    <CardShell id="card-3" eyebrow="03 · Night Owl vs. Early Bird" accent="a3" headline="When the chat comes alive." format={format}>
+    <CardShell id="card-3" eyebrow="03 · Night Owl vs. Early Bird" accent="a3" headline="When the chat comes alive." format={format} label={label}>
       {max === 0 ? (
         <Empty>No messages in this range, so no busy hours to show.</Empty>
       ) : (

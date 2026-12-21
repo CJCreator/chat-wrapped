@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { crown, isNightHour, nf, silence, truncate } from './format';
+import { cardHasContent, crown, initialsOf, isNightHour, MEDIA_LABELS, monthLabel, nf, silence, truncate } from './format';
+import { sampleStats } from './sample';
+import type { ChatStatsView } from './types';
 
 describe('truncate', () => {
   it('leaves short text alone', () => expect(truncate('hello', 5)).toBe('hello'));
@@ -48,4 +50,52 @@ describe('isNightHour', () => {
 
 describe('nf', () => {
   it('uses Indian digit grouping', () => expect(nf(100000)).toBe('1,00,000'));
+});
+
+describe('monthLabel', () => {
+  it('shortens a month key', () => {
+    expect(monthLabel('2026-03')).toBe('Mar');
+    expect(monthLabel('2026-12', true)).toBe('Dec 2026');
+  });
+});
+
+describe('initialsOf', () => {
+  it('takes up to two initials', () => {
+    expect(initialsOf('Rohan Kumar Singh')).toBe('RK');
+    expect(initialsOf('rohan')).toBe('R');
+  });
+  it('turns Member 3 into M3', () => expect(initialsOf('Member 3')).toBe('M3'));
+  it('keeps an emoji whole', () => expect(initialsOf('🔥🔥 Party')).toBe('🔥P'));
+  it('never returns an empty string', () => expect(initialsOf('  ')).toBe('?'));
+});
+
+describe('MEDIA_LABELS', () => {
+  it('has a singular and a plural for every type', () => {
+    expect(Object.keys(MEDIA_LABELS).sort()).toEqual(['doc', 'other', 'photo', 'sticker', 'video', 'voice']);
+    expect(MEDIA_LABELS.voice).toEqual(['voice note', 'voice notes']);
+  });
+});
+
+describe('cardHasContent', () => {
+  const empty = {
+    ...sampleStats,
+    awards: { ghost: null, killer: null, mediaHoarder: null, linkDropper: null, mostMentioned: null },
+    duo: null,
+    months: { counts: [], busiest: null, quietest: null },
+    personal: null,
+  } satisfies ChatStatsView;
+
+  it('always shows cards 1 to 6', () => {
+    for (let n = 1; n <= 6; n++) expect(cardHasContent(n, empty)).toBe(true);
+  });
+  it('hides 7 to 10 when there is no data', () => {
+    for (let n = 7; n <= 10; n++) expect(cardHasContent(n, empty)).toBe(false);
+  });
+  it('shows 7 to 9 for the sample, and 10 only with a member who posted', () => {
+    for (let n = 7; n <= 9; n++) expect(cardHasContent(n, sampleStats)).toBe(true);
+    expect(cardHasContent(10, sampleStats)).toBe(false);
+    const person = { ...sampleStats.people[0], sharePct: 1, rank: 1, of: 14, medianReplySeconds: null, chatsStarted: 0, peakHour: null, favouriteEmoji: null, topWord: null, longestMessageLength: null };
+    expect(cardHasContent(10, { ...sampleStats, personal: { ...person, name: 'A', messages: 5 } })).toBe(true);
+    expect(cardHasContent(10, { ...sampleStats, personal: { ...person, name: 'A', messages: 0 } })).toBe(false);
+  });
 });

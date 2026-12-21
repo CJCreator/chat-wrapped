@@ -1,4 +1,4 @@
-import { englishStopwords, hinglishStopwords } from "./stopwords";
+import { englishStopwords, hinglishStopwords, nameHonorifics } from "./stopwords";
 import type { AnonymizeMode, ChatStatsView } from "./types";
 
 const WORD_CHARS = "\\p{L}\\p{M}\\p{Nd}";
@@ -50,6 +50,21 @@ function buildNameMap(stats: ChatStatsView, mode: AnonymizeMode) {
   if (stats.longestMessage) names.add(stats.longestMessage.sender);
   if (stats.longestSilence) names.add(stats.longestSilence.endedBy);
   if (stats.doubleTextChampion) names.add(stats.doubleTextChampion.sender);
+  for (const p of stats.people) names.add(p.name);
+  for (const award of [
+    stats.awards.ghost,
+    stats.awards.killer,
+    stats.awards.mediaHoarder,
+    stats.awards.linkDropper,
+    stats.awards.mostMentioned,
+  ]) {
+    if (award) names.add(award.sender);
+  }
+  if (stats.duo) {
+    names.add(stats.duo.a);
+    names.add(stats.duo.b);
+  }
+  if (stats.personal) names.add(stats.personal.name);
 
   const ordered = [...names].sort(
     (a, b) => (stats.messagesBySender[b] ?? 0) - (stats.messagesBySender[a] ?? 0) || (a < b ? -1 : a > b ? 1 : 0),
@@ -86,7 +101,12 @@ function nameTokens(senders: string[], map: Map<string, string>): Map<string, st
     add(full.toLowerCase(), sender, "full");
     for (const word of full.match(NAME_WORD) ?? []) {
       const lower = word.toLowerCase();
-      if (letterCount(word) >= 3 && !englishStopwords.has(lower) && !hinglishStopwords.has(lower)) {
+      if (
+        letterCount(word) >= 3 &&
+        !englishStopwords.has(lower) &&
+        !hinglishStopwords.has(lower) &&
+        !nameHonorifics.has(lower)
+      ) {
         add(lower, sender, "part");
       }
     }
@@ -156,6 +176,39 @@ export function applyAnonymization(stats: ChatStatsView, mode: AnonymizeMode): C
           .filter((w) => !tokens.has(w.word.toLowerCase()))
           .slice(0, 10)
           .map((w) => ({ ...w })),
+    people: stats.people.map((p) => ({ ...p, name: rename(p.name) })),
+    awards: {
+      ghost: stats.awards.ghost && { ...stats.awards.ghost, sender: rename(stats.awards.ghost.sender) },
+      killer: stats.awards.killer && { ...stats.awards.killer, sender: rename(stats.awards.killer.sender) },
+      mediaHoarder: stats.awards.mediaHoarder && {
+        ...stats.awards.mediaHoarder,
+        sender: rename(stats.awards.mediaHoarder.sender),
+        byType: { ...stats.awards.mediaHoarder.byType },
+      },
+      linkDropper: stats.awards.linkDropper && {
+        ...stats.awards.linkDropper,
+        sender: rename(stats.awards.linkDropper.sender),
+      },
+      mostMentioned: stats.awards.mostMentioned && {
+        ...stats.awards.mostMentioned,
+        sender: rename(stats.awards.mostMentioned.sender),
+      },
+    },
+    duo: stats.duo && { ...stats.duo, a: rename(stats.duo.a), b: rename(stats.duo.b) },
+    months: {
+      counts: stats.months.counts.map((m) => ({ ...m })),
+      busiest: stats.months.busiest && { ...stats.months.busiest },
+      quietest: stats.months.quietest && { ...stats.months.quietest },
+    },
+    personal: stats.personal && {
+      ...stats.personal,
+      name: rename(stats.personal.name),
+      favouriteEmoji: stats.personal.favouriteEmoji && { ...stats.personal.favouriteEmoji },
+      topWord:
+        stats.personal.topWord && !masked && !tokens.has(stats.personal.topWord.word.toLowerCase())
+          ? { ...stats.personal.topWord }
+          : null,
+    },
     hourlyCounts: [...stats.hourlyCounts],
     weekHourCounts: stats.weekHourCounts.map((row) => [...row]),
     longestMessage: stats.longestMessage && {

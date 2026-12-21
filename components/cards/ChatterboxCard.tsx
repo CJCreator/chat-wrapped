@@ -15,8 +15,12 @@ export function ChatterboxCard({ stats: s, nameOf, format }: CardProps) {
   const champ = s.doubleTextChampion;
   // Post has no spare height once the "Others" row is there, so the pill gives way first.
   const showChamp = champ !== null && (format === 'story' || others.length === 0);
+  const podium = rows.slice(0, 3).map(([name, n]) => `${nameOf(name)} with ${nf(n)}`).join(', ');
+  const label = rows.length === 0
+    ? 'Chatterbox card: not enough data yet.'
+    : `Chatterbox card: top senders ${podium}${others.length > 0 ? `; others ${nf(others.length)} ${others.length === 1 ? 'person' : 'people'}` : ''}.`;
   return (
-    <CardShell id="card-2" eyebrow="02 · The Chatterbox" accent="a2" headline="Who carried the group chat?" format={format}>
+    <CardShell id="card-2" eyebrow="02 · The Chatterbox" accent="a2" headline="Who carried the group chat?" format={format} label={label}>
       {rows.length === 0 && <Empty>No messages to rank yet. Send a few and come back.</Empty>}
       {rows.map(([name, n], i) => {
         const p = pct(n, s.totalMessages);
