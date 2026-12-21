@@ -24,7 +24,6 @@ async function parseFile(file: File) {
     if (!cancelled) post({ type: 'progress', pct, count: 0 });
   });
   if (cancelled) return;
-  if (parsed.length === 0) throw new Error('This file does not look like a WhatsApp chat export.');
   messages = parsed;
   groupTitle = findGroupTitle(file.name, parsed);
   post({ type: 'progress', pct: 100, count: parsed.length });

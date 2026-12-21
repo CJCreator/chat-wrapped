@@ -116,8 +116,10 @@ export async function parseChat(input: string | ArrayBuffer, onProgress?: (pct: 
     if (i % step === 0) onProgress?.(Math.min(95, Math.round((i / lines.length) * 95)));
   });
 
-  const dayFirst = isDayFirst(entries);
   const firstDated = entries.find((e) => e.hasDate);
+  if (!firstDated) throw new Error('This file does not look like a WhatsApp chat export.');
+
+  const dayFirst = isDayFirst(entries);
   const fallback = firstDated ? toMessage(firstDated, dayFirst, new Date(0)).timestamp : new Date(0);
   const messages = entries
     .slice(-MAX_MESSAGES)
