@@ -1,0 +1,26 @@
+{
+  "totalMessages": 50,
+  "messagesBySender": {
+    "Asha": 17,
+    "Ravi": 18,
+    "Meera": 15
+  },
+  "busiestHour": 8,
+  "busiestHourCount": 12,
+  "activeDays": 7,
+  "longestStreakDays": 5,
+  "topEmoji": {
+    "emoji": "😂",
+    "count": 5
+  },
+  "laughScores": {
+    "Asha": 4,
+    "Ravi": 8,
+    "Meera": 5
+  },
+  "longestSilence": {
+    "durationHours": 80.83,
+    "durationMinutes": 4850,
+    "endedBy": "Meera"
+  }
+}

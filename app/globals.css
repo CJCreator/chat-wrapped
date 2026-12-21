@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Page-level tokens (dark). Card colours live in the --c-* variables below. */
+@theme {
+  --color-bg: #0B141A;
+  --color-card: #111B21;
+  --color-elev: #1B2A31;
+  --color-line: #233138;
+  --color-green: #25D366;
+  --color-purple: #A855F7;
+  --color-yellow: #FACC15;
+  --color-ink: #E9EDEF;
+  --color-mut: #8696A0;
+  --color-faint: #53656F;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui;
+  --radius-card: 28px;
+}
+
+/* Cards read these so themes swap per card. Mirrors lib/theme.ts: change both together. Dark is the default. */
+:root, [data-theme="dark"] {
+  --c-bg: #0B141A; --c-card: #111B21; --c-elev: #1B2A31; --c-line: #233138;
+  --c-ink: #E9EDEF; --c-mut: #8696A0; --c-faint: #53656F;
+  --c-a1: #25D366; --c-a2: #A855F7; --c-a3: #FACC15;
+  --c-a1-ink: #25D366; --c-a2-ink: #A855F7; --c-a3-ink: #FACC15;
+  --c-a2-soft: #D8B4FE;
+  --c-on-a1: #0B141A; --c-on-a3: #1A1500;
+  --c-bar-quiet: #2A3A42;
+  --c-panel1: #10281C; --c-panel2: #241838;
+}
+[data-theme="neon"] {
+  --c-bg: #05010F; --c-card: #0E0720; --c-elev: #1A0F36; --c-line: #2E1B5E;
+  --c-ink: #F5F0FF; --c-mut: #B5A9D6; --c-faint: #8B7FB5;
+  --c-a1: #00F5A0; --c-a2: #FF2BD6; --c-a3: #FFE600;
+  --c-a1-ink: #00F5A0; --c-a2-ink: #FF2BD6; --c-a3-ink: #FFE600;
+  --c-a2-soft: #FF8BE8;
+  --c-on-a1: #05010F; --c-on-a3: #120E00;
+  --c-bar-quiet: #3A2670;
+  --c-panel1: #062B22; --c-panel2: #2B0F3D;
+}
+[data-theme="pastel"] {
+  --c-bg: #FFF8F1; --c-card: #FFFFFF; --c-elev: #F4EDE6; --c-line: #E8DED3;
+  --c-ink: #2B2B33; --c-mut: #6B6B78; --c-faint: #837E8C;
+  --c-a1: #4CC38A; --c-a2: #B58CFF; --c-a3: #FFC857;
+  --c-a1-ink: #14804F; --c-a2-ink: #7A45D6; --c-a3-ink: #8A5A00;
+  --c-a2-soft: #6D3BC7;
+  --c-on-a1: #06281A; --c-on-a3: #2B1D00;
+  --c-bar-quiet: #D6CABD;
+  --c-panel1: #E3F6EC; --c-panel2: #EFE7FF;
+}
+
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }

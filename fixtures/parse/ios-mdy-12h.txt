@@ -1,0 +1,10 @@
+[12/25/24, 9:00:00 AM] Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
+[12/25/24, 9:12:03 AM] Asha: Merry Christmas everyone
+[12/25/24, 9:13:40 AM] Ravi: Who is cooking lunch?
+[12/25/24, 9:20:00 AM] Meera: <Media omitted>
+[12/25/24, 9:21:15 AM] Meera: I will bring the cake
+[12/25/24, 10:00:00 AM] Ravi: Recipe here https://example.com/cake
+[12/25/24, 6:30:00 PM] Asha: Thanks, see you at 7
+[12/26/24, 12:00:00 PM] Asha: Pictures are in the shared folder
+[12/26/24, 12:01:30 PM] Meera: Photos are in the shared folder too
+[12/31/24, 11:59:00 PM] Ravi: Happy new year
