@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { CoverOptions, ThemeName } from '@/types/chat';
+import { useT } from '@/lib/i18n/I18nProvider';
+import type { Key } from '@/lib/i18n';
 import { coverPhotoFromFile } from '@/lib/photo';
 import { ACCENT_PRESETS } from '@/lib/theme';
 
@@ -16,10 +18,17 @@ interface CoverEditorProps {
 }
 
 const TITLE_MAX = 60;
-const PHOTO_ERRORS: Record<string, string> = {
-  'photo-too-big': 'That photo is too big. Pick one under 15 MB.',
+const PHOTO_ERRORS: Record<string, Key> = { 'photo-too-big': 'customize.photoTooBig' };
+const ACCENT_NAMES: Record<string, Key> = {
+  'WhatsApp green': 'customize.accentWhatsAppGreen',
+  'Neon mint': 'customize.accentNeonMint',
+  'Soft green': 'customize.accentSoftGreen',
+  Coral: 'customize.accentCoral',
+  'Sky blue': 'customize.accentSkyBlue',
+  Orange: 'customize.accentOrange',
+  Teal: 'customize.accentTeal',
+  Rose: 'customize.accentRose',
 };
-const PHOTO_UNREADABLE = "That photo couldn't be opened. Try a JPG or PNG.";
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
 const fieldLabel = 'text-[11px] font-semibold uppercase tracking-wider text-mut';
@@ -33,7 +42,8 @@ function clipTitle(s: string): string {
 
 /** Group name, group photo and accent colour for the Overview card. Everything stays in page memory. */
 export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, onChange }: CoverEditorProps) {
-  const [photoError, setPhotoError] = useState('');
+  const { t } = useT();
+  const [photoError, setPhotoError] = useState<Key | ''>('');
   const [dragged, setDragged] = useState<string | null>(null);
   const latest = useRef(cover);
   const frame = useRef(0);
@@ -49,7 +59,7 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
       setPhotoError('');
       onChange({ ...latest.current, photo });
     } catch (e) {
-      setPhotoError(PHOTO_ERRORS[e instanceof Error ? e.message : ''] ?? PHOTO_UNREADABLE);
+      setPhotoError(PHOTO_ERRORS[e instanceof Error ? e.message : ''] ?? 'customize.photoUnreadable');
     }
   };
 
@@ -71,7 +81,7 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <label htmlFor="cover-title" className={fieldLabel}>Group name on cards</label>
+        <label htmlFor="cover-title" className={fieldLabel}>{t('customize.groupName')}</label>
         <input
           id="cover-title"
           type="text"
@@ -82,15 +92,15 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
           onChange={(e) => onChange({ ...cover, title: clipTitle(e.target.value) })}
           className={`min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink placeholder:text-mut disabled:opacity-50 ${focusRing}`}
         />
-        {masked && <p className="text-xs text-mut">Full mask is on. What you type here will show on the cards.</p>}
+        {masked && <p className="text-xs text-mut">{t('customize.maskOn')}</p>}
       </div>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="cover-photo" className={fieldLabel}>Group photo</label>
+        <label htmlFor="cover-photo" className={fieldLabel}>{t('customize.groupPhoto')}</label>
         <div className="flex flex-wrap items-center gap-3">
           {cover.photo && (
             // eslint-disable-next-line @next/next/no-img-element -- a local data: URL, nothing for next/image to optimise
-            <img src={cover.photo} alt="Group photo preview" className="h-14 w-14 rounded-full object-cover" />
+            <img src={cover.photo} alt={t('customize.photoPreview')} className="h-14 w-14 rounded-full object-cover" />
           )}
           <input
             id="cover-photo"
@@ -114,19 +124,19 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
               }}
               className={buttonClass}
             >
-              Remove photo
+              {t('customize.removePhoto')}
             </button>
           )}
         </div>
         {photoError && (
           <p role="alert" className="text-sm font-medium text-yellow">
-            {photoError}
+            {t(photoError)}
           </p>
         )}
       </div>
 
       <div className="flex flex-col gap-2">
-        <span id="accent-label" className={fieldLabel}>Accent colour</span>
+        <span id="accent-label" className={fieldLabel}>{t('customize.accentColour')}</span>
         <div role="radiogroup" aria-labelledby="accent-label" className="flex flex-wrap items-center gap-2">
           {ACCENT_PRESETS.map(({ name, hex }) => (
             <label
@@ -143,12 +153,12 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
                 onChange={() => pickAccent(hex)}
                 className="sr-only"
               />
-              <span className="sr-only">{name}</span>
+              <span className="sr-only">{ACCENT_NAMES[name] ? t(ACCENT_NAMES[name]) : name}</span>
             </label>
           ))}
           <input
             type="color"
-            aria-label="Custom colour"
+            aria-label={t('customize.customColour')}
             value={dragged ?? cover.accent ?? ACCENT_PRESETS[0].hex}
             disabled={disabled}
             onChange={(e) => dragAccent(e.target.value)}
@@ -160,13 +170,13 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
             onClick={() => pickAccent(null)}
             className={buttonClass}
           >
-            Reset colour
+            {t('customize.resetColour')}
           </button>
         </div>
         <div role="status" className="empty:-mt-2">
           {adjusted && (
             <p data-accent-adjusted className="text-xs text-mut">
-              Adjusted slightly so text stays readable.
+              {t('customize.accentAdjusted')}
             </p>
           )}
         </div>

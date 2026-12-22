@@ -27,12 +27,10 @@ test.describe('Sprint mobile layout, touch targets, and in-app banner', () => {
         await expect(page.locator('div[role="alert"]:not(#__next-route-announcer__)')).toBeVisible();
         await assertTouchTargets(page, 'landing');
 
-        await page.getByRole('button', { name: /How to export/i }).click();
-        const guideDialog = page.getByRole('dialog');
-        await expect(guideDialog).toBeVisible();
-        await assertTouchTargets(page, 'export-guide-modal');
-        await guideDialog.getByRole('button', { name: /Close/i }).click();
-        await expect(guideDialog).toBeHidden();
+        await page.getByRole('link', { name: /How to export/i }).click();
+        const guideSection = page.locator('#export-guide');
+        await expect(guideSection).toBeInViewport();
+        await assertTouchTargets(page, 'export-guide');
 
         await page.getByTestId('chat-file-input').setInputFiles(tmpFile);
         const cancelBtn = page.getByRole('button', { name: 'Cancel' });

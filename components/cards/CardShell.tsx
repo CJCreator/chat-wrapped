@@ -1,6 +1,9 @@
+import { useContext } from 'react';
+import { headlineSize, labelWithHeadline } from '@/lib/cardText';
 import type { CardFormat } from '@/lib/types';
 import { CARD_W, POST_H, STORY_H } from '@/lib/format';
 import { SITE_HOST } from '@/lib/site';
+import { CardScopeContext } from './scope';
 
 export type Accent = 'a1' | 'a2' | 'a3'; // green, purple, yellow (theme-swappable)
 
@@ -9,12 +12,17 @@ export function CardShell({ id, eyebrow, accent, headline, format = 'post', labe
   id: string; eyebrow: string; accent: Accent; headline: string; format?: CardFormat; label: string; children: React.ReactNode;
 }) {
   const story = format === 'story';
+  const { kind, headline: custom } = useContext(CardScopeContext);
+  const scopeProps =
+    kind === 'live'
+      ? { id, 'data-card': '', role: 'img', 'aria-label': labelWithHeadline(label, custom) }
+      : kind === 'story'
+        ? { 'data-card-story': '', role: 'img', 'aria-label': labelWithHeadline(label, custom) }
+        : { 'data-card-decorative': '', 'aria-hidden': true as const };
   return (
     <div
-      id={id}
-      data-card
-      role="img"
-      aria-label={label}
+      {...scopeProps}
+      lang="en"
       data-format={format}
       style={{ width: CARD_W, height: story ? STORY_H : POST_H }}
       className="flex flex-col gap-4 overflow-hidden rounded-[28px] border border-[var(--c-line)] bg-[var(--c-card)] p-7 text-[color:var(--c-ink)]"
@@ -23,7 +31,15 @@ export function CardShell({ id, eyebrow, accent, headline, format = 'post', labe
         <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--c-${accent})` }} />
         <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: `var(--c-${accent}-ink)` }}>{eyebrow}</span>
       </div>
-      <h2 className="font-display text-[30px] leading-[1.05] tracking-[-0.01em]">{headline}</h2>
+      {custom ? (
+        <h2
+          data-custom-headline
+          className="-my-[0.12em] truncate py-[0.12em] font-display leading-[1.05] tracking-[-0.01em]"
+          style={{ fontSize: headlineSize(custom) }}
+        >{custom}</h2>
+      ) : (
+        <h2 className="font-display text-[30px] leading-[1.05] tracking-[-0.01em]">{headline}</h2>
+      )}
       <div data-card-body className={`flex min-h-0 flex-1 flex-col overflow-hidden ${story ? 'justify-evenly gap-5' : 'gap-3.5'}`}>{children}</div>
       <div data-card-stamp className="box-border flex h-4 shrink-0 items-center justify-between gap-2 border-t border-[var(--c-line)] leading-none">
         <span className="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--c-mut)]">Chat Wrapped ’26</span>

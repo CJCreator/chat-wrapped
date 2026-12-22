@@ -1,3 +1,6 @@
+/** Name given to an unrecognised in-app browser; the page swaps it for translated wording. */
+export const THIS_APP = 'this app';
+
 const APPS: { name: string; test: RegExp }[] = [
   { name: 'Instagram', test: /Instagram/i },
   { name: 'Facebook', test: /FBAN|FBAV|FB_IAB|FBIOS/i },
@@ -8,7 +11,7 @@ const APPS: { name: string; test: RegExp }[] = [
   { name: 'TikTok', test: /musical_ly|BytedanceWebview|TikTok/i },
   { name: 'Telegram', test: /Telegram/i },
   { name: 'Line', test: / Line\//i },
-  { name: 'this app', test: /; wv\)/i },
+  { name: THIS_APP, test: /; wv\)/i },
 ];
 
 export function inAppBrowserName(ua: string): string | null {

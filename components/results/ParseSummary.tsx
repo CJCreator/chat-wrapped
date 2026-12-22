@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import type { DateOrder, ParseReport } from '@/types/chat';
-import { nf } from '@/lib/format';
+import { useT } from '@/lib/i18n/I18nProvider';
+import { MAX_MESSAGES } from '@/lib/limits';
 
 interface ParseSummaryProps {
   report: ParseReport;
@@ -10,34 +11,36 @@ interface ParseSummaryProps {
   onDateOrderChange: (order: DateOrder) => void;
 }
 
-const ORDERS: { value: DateOrder; label: string }[] = [
-  { value: 'dmy', label: 'Day first (31/12/24)' },
-  { value: 'mdy', label: 'Month first (12/31/24)' },
+const ORDERS: { value: DateOrder; label: 'customize.dayFirst' | 'customize.monthFirst' }[] = [
+  { value: 'dmy', label: 'customize.dayFirst' },
+  { value: 'mdy', label: 'customize.monthFirst' },
 ];
-const LINE_CAP = 100_000;
-
-const count = (n: number, one: string, many: string) => `${nf(n)} ${n === 1 ? one : many}`;
-
-function summaryText(r: ParseReport): string {
-  const media = r.media > 0 ? ` (${nf(r.media)} media)` : '';
-  const parts = [`Read ${count(r.messages, 'message', 'messages')} from ${count(r.members, 'member', 'members')}${media}.`];
-  if (r.systemLines > 0) parts.push(`Skipped ${count(r.systemLines, 'system line', 'system lines')}.`);
-  if (r.olderSkipped > 0) parts.push(`Only the newest ${nf(LINE_CAP)} were read.`);
-  return parts.join(' ');
-}
 
 /** One line saying what was read, plus the "Looks wrong?" date format control. */
 export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummaryProps) {
+  const { t } = useT();
   const [opened, setOpened] = useState(false);
   const assumed = report.dateOrderSource === 'assumed';
   const adjustable = report.dateOrderSource !== 'not-needed';
   const chosen = report.dateOrderSource === 'chosen';
   const open = adjustable && (assumed || chosen || opened);
+  const summary = [
+    t('customize.readLine', {
+      messages: t('customize.messageCount', { count: report.messages }),
+      members: t('customize.memberCount', { count: report.members }),
+      media: report.media > 0 ? t('customize.mediaPart', { count: report.media }) : '',
+    }),
+    report.systemLines > 0 ? t('customize.skippedLine', { lines: t('customize.systemLineCount', { count: report.systemLines }) }) : '',
+  ].filter(Boolean).join(' ');
+  const found = report.messages + report.systemLines + report.olderSkipped;
   const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
 
   return (
     <div className="flex flex-col items-start gap-1 text-sm text-mut">
-      <p data-parse-summary>{summaryText(report)}</p>
+      <p data-parse-summary>{summary}</p>
+      {report.olderSkipped > 0 && (
+        <p data-cap-notice>{t('customize.capNotice', { found, max: MAX_MESSAGES })}</p>
+      )}
       {adjustable && !assumed && !open && (
         <button
           type="button"
@@ -45,16 +48,16 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
           onClick={() => setOpened(true)}
           className={`inline-flex min-h-11 items-center px-1 font-semibold text-green underline underline-offset-4 ${focus}`}
         >
-          Looks wrong? Change date format
+          {t('customize.dateWrong')}
         </button>
       )}
       {open && (
         <>
           {assumed && (
-            <p data-date-order-notice>Every date in this chat could be read either way, so we guessed day first.</p>
+            <p data-date-order-notice>{t('customize.dateGuessed')}</p>
           )}
           <fieldset className={`flex flex-wrap gap-2 ${pending ? 'opacity-50' : ''}`}>
-            <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-mut">Date format</legend>
+            <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-mut">{t('customize.dateFormat')}</legend>
             {ORDERS.map((o) => (
               <label
                 key={o.value}
@@ -70,7 +73,7 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
                   onClick={() => o.value === report.dateOrder && setOpened(false)}
                   className="sr-only"
                 />
-                {o.label}
+                {t(o.label)}
               </label>
             ))}
           </fieldset>

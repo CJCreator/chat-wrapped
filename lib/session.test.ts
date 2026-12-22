@@ -285,4 +285,28 @@ describe('createSession', () => {
     await session.handle({ type: 'member', requestId: 2, memberId: 0 });
     expect(JSON.stringify(out)).not.toContain('Secret Person');
   });
+  describe('progress phases', () => {
+    const phasesOf = (out: WorkerOut[]) => out.flatMap((o) => (o.type === 'progress' ? [o.phase] : []));
+
+    it('sends reading until the single crunching, which arrives before done', async () => {
+      const { session, out } = setup();
+      await session.handle(parseMsg(1));
+      const phases = phasesOf(out);
+      expect(phases.filter((p) => p === 'crunching')).toHaveLength(1);
+      expect(phases.indexOf('crunching')).toBe(phases.length - 1);
+      expect(phases.slice(0, -1).every((p) => p === 'reading')).toBe(true);
+      const lastProgress = out.map((o) => o.type).lastIndexOf('progress');
+      expect(lastProgress).toBeLessThan(out.findIndex((o) => o.type === 'done'));
+    });
+
+    it('starts again at reading on a reparse', async () => {
+      const { session, out } = setup();
+      await session.handle(parseMsg(1));
+      const before = out.length;
+      await session.handle({ type: 'reparse', requestId: 2, dateOrder: 'mdy' });
+      const phases = phasesOf(out.slice(before));
+      expect(phases[0]).toBe('reading');
+      expect(phases[phases.length - 1]).toBe('crunching');
+    });
+  });
 });

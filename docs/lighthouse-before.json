@@ -1,0 +1,157 @@
+{
+  "measuredAt": "2026-12-21T17:19:27.282Z",
+  "url": "http://127.0.0.1:4173/",
+  "preset": "mobile (Lighthouse default emulation + simulated throttling)",
+  "runs": 3,
+  "landing": {
+    "mode": "navigation",
+    "medianScores": {
+      "performance": 94,
+      "accessibility": 100,
+      "best-practices": 96,
+      "seo": 100
+    },
+    "medianMetrics": {
+      "fcp": 1060.4326,
+      "lcp": 1060.4326,
+      "tbt": 297,
+      "cls": 0,
+      "speedIndex": 1736.560199996078,
+      "inp": null,
+      "totalByteWeight": 1292926
+    },
+    "failedAudits": {
+      "performance": [
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.79
+        },
+        {
+          "id": "cache-insight",
+          "title": "Use efficient cache lifetimes",
+          "score": 0
+        },
+        {
+          "id": "document-latency-insight",
+          "title": "Document request latency",
+          "score": 0.5
+        },
+        {
+          "id": "legacy-javascript-insight",
+          "title": "Legacy JavaScript",
+          "score": 0.5
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.42
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0.64
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0.5
+        }
+      ],
+      "accessibility": [],
+      "best-practices": [
+        {
+          "id": "inspector-issues",
+          "title": "Issues were logged in the `Issues` panel in Chrome Devtools",
+          "score": 0
+        }
+      ],
+      "seo": []
+    },
+    "perRunScores": [
+      {
+        "performance": 86,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      {
+        "performance": 94,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      },
+      {
+        "performance": 95,
+        "accessibility": 100,
+        "best-practices": 96,
+        "seo": 100
+      }
+    ]
+  },
+  "results": {
+    "snapshot": {
+      "mode": "snapshot",
+      "note": "No Performance score exists in snapshot mode.",
+      "scores": {
+        "performance": 0,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "failedAudits": {
+        "performance": [],
+        "accessibility": [
+          {
+            "id": "label-content-name-mismatch",
+            "title": "Elements with visible text labels do not have matching accessible names.",
+            "score": 0
+          }
+        ],
+        "best-practices": [],
+        "seo": []
+      }
+    },
+    "timespan": {
+      "mode": "timespan",
+      "note": "Interaction-time metrics around the sample click; no Performance score.",
+      "metrics": {
+        "fcp": null,
+        "lcp": null,
+        "tbt": 1572.869,
+        "cls": 0,
+        "speedIndex": null,
+        "inp": null,
+        "totalByteWeight": 0
+      },
+      "scores": {
+        "performance": 53,
+        "accessibility": null,
+        "best-practices": 95,
+        "seo": null
+      },
+      "failedAudits": [
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.13
+        },
+        {
+          "id": "forced-reflow-insight",
+          "title": "Forced reflow",
+          "score": 0
+        }
+      ]
+    }
+  }
+}

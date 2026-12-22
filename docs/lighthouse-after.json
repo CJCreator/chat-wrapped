@@ -1,0 +1,169 @@
+{
+  "measuredAt": "2026-12-22T04:14:22.182Z",
+  "url": "http://127.0.0.1:4173/",
+  "preset": "mobile (Lighthouse default emulation + simulated throttling)",
+  "runs": 5,
+  "landing": {
+    "mode": "navigation",
+    "medianScores": {
+      "performance": 92,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100
+    },
+    "medianMetrics": {
+      "fcp": 1206.29,
+      "lcp": 1206.29,
+      "tbt": 332.71000000000004,
+      "cls": 0,
+      "speedIndex": 1710.463676117628,
+      "inp": null,
+      "totalByteWeight": 890073
+    },
+    "failedAudits": {
+      "performance": [
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.75
+        },
+        {
+          "id": "cache-insight",
+          "title": "Use efficient cache lifetimes",
+          "score": 0
+        },
+        {
+          "id": "document-latency-insight",
+          "title": "Document request latency",
+          "score": 0.5
+        },
+        {
+          "id": "legacy-javascript-insight",
+          "title": "Legacy JavaScript",
+          "score": 0.5
+        },
+        {
+          "id": "network-dependency-tree-insight",
+          "title": "Network dependency tree",
+          "score": 0
+        },
+        {
+          "id": "render-blocking-insight",
+          "title": "Render-blocking requests",
+          "score": 0
+        },
+        {
+          "id": "interactive",
+          "title": "Time to Interactive",
+          "score": 0.62
+        },
+        {
+          "id": "max-potential-fid",
+          "title": "Max Potential First Input Delay",
+          "score": 0.38
+        },
+        {
+          "id": "unused-javascript",
+          "title": "Reduce unused JavaScript",
+          "score": 0.5
+        }
+      ],
+      "accessibility": [
+        {
+          "id": "label-content-name-mismatch",
+          "title": "Elements with visible text labels do not have matching accessible names.",
+          "score": 0
+        }
+      ],
+      "best-practices": [],
+      "seo": []
+    },
+    "perRunScores": [
+      {
+        "performance": 92,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      {
+        "performance": 95,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      {
+        "performance": 89,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      {
+        "performance": 85,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      {
+        "performance": 94,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      }
+    ]
+  },
+  "results": {
+    "snapshot": {
+      "mode": "snapshot",
+      "note": "No Performance score exists in snapshot mode.",
+      "scores": {
+        "performance": 0,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "failedAudits": {
+        "performance": [],
+        "accessibility": [
+          {
+            "id": "label-content-name-mismatch",
+            "title": "Elements with visible text labels do not have matching accessible names.",
+            "score": 0
+          }
+        ],
+        "best-practices": [],
+        "seo": []
+      }
+    },
+    "timespan": {
+      "mode": "timespan",
+      "note": "Interaction-time metrics around the sample click; no Performance score.",
+      "metrics": {
+        "fcp": null,
+        "lcp": null,
+        "tbt": 518.7990000000002,
+        "cls": 0,
+        "speedIndex": null,
+        "inp": 195.46,
+        "totalByteWeight": 0
+      },
+      "scores": {
+        "performance": 76,
+        "accessibility": null,
+        "best-practices": 95,
+        "seo": null
+      },
+      "failedAudits": [
+        {
+          "id": "total-blocking-time",
+          "title": "Total Blocking Time",
+          "score": 0.56
+        },
+        {
+          "id": "cache-insight",
+          "title": "Use efficient cache lifetimes",
+          "score": 0
+        }
+      ]
+    }
+  }
+}

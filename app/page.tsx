@@ -1,64 +1,94 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { ExportGuideModal, LandingHero, ProgressCard } from '@/components/landing';
-import { ResultsView } from '@/components/results/ResultsView';
+import dynamic from 'next/dynamic';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CardSkeleton } from '@/components/CardSkeleton';
+import { ErrorHelp } from '@/components/ErrorHelp';
+import { ExportGuide } from '@/components/landing/ExportGuide';
+import { LandingHero, ProgressCard } from '@/components/landing';
+import { updateSettings, useSettings } from '@/lib/settings';
 import { useWrapped } from '@/lib/useWrapped';
+import type { AnonymizeMode, DateRange } from '@/lib/types';
 import type { WrapOptions } from '@/types/chat';
 
-const DEFAULT_OPTIONS: WrapOptions = {
-  dateRange: 'latest-year',
-  anonymizeMode: 'off',
-  cardTheme: 'dark',
-  cardFormat: 'post',
-};
+const loadResultsView = () => import('@/components/results/ResultsView').then((m) => m.ResultsView);
+
+const ResultsView = dynamic(loadResultsView, {
+  // Padding (not the skeleton's margin) keeps <body> from moving when the real page replaces this placeholder.
+  loading: () => (
+    <div className="min-h-screen pt-px">
+      <CardSkeleton count={3} format="post" visible />
+    </div>
+  ),
+});
 
 export default function Page() {
   const wrapped = useWrapped();
-  const [options, setOptions] = useState(DEFAULT_OPTIONS);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const settings = useSettings();
+  const [dateRange, setDateRange] = useState<DateRange>('latest-year');
+  const sentMode = useRef<AnonymizeMode | null>(null);
+  const { loadFile, loadSample, setAnonymize, setRange, status } = wrapped;
+
+  const options = useMemo<WrapOptions>(
+    () => ({ dateRange, anonymizeMode: settings.hideNames, cardTheme: settings.theme, cardFormat: settings.format }),
+    [dateRange, settings.hideNames, settings.theme, settings.format],
+  );
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [wrapped.status]);
+  }, [status]);
 
-  const onOptionsChange =(next: WrapOptions) => {
-    if (next.dateRange !== options.dateRange) wrapped.setRange(next.dateRange);
-    if (next.anonymizeMode !== options.anonymizeMode) wrapped.setAnonymize(next.anonymizeMode);
-    setOptions(next);
+  useEffect(() => {
+    if (status !== 'idle') void loadResultsView();
+  }, [status]);
+
+  useEffect(() => {
+    if (status === 'ready' && sentMode.current !== null && sentMode.current !== settings.hideNames) {
+      sentMode.current = settings.hideNames;
+      setAnonymize(settings.hideNames);
+    }
+  }, [settings.hideNames, status, setAnonymize]);
+
+  const startFile = (file: File) => {
+    sentMode.current = options.anonymizeMode;
+    loadFile(file, options);
   };
 
-  const showLanding = wrapped.status === 'idle';
+  const startSample = () => {
+    sentMode.current = options.anonymizeMode;
+    loadSample(options);
+  };
+
+  const onOptionsChange = (next: WrapOptions) => {
+    if (next.dateRange !== options.dateRange) {
+      setDateRange(next.dateRange);
+      setRange(next.dateRange);
+    }
+    updateSettings({ theme: next.cardTheme, format: next.cardFormat, hideNames: next.anonymizeMode });
+  };
+
+  const theme = status !== 'idle' && settings.theme !== 'dark' ? settings.theme : undefined;
 
   return (
-    <div data-theme={options.cardTheme === 'dark' ? undefined : options.cardTheme}>
-      {showLanding && (
-        <LandingHero
-          onFile={(file) => wrapped.loadFile(file, options)}
-          onSample={() => wrapped.loadSample(options)}
-          onOpenGuide={() => setGuideOpen(true)}
-        />
+    <div data-theme={theme}>
+      {status === 'idle' && <LandingHero onFile={startFile} onSample={startSample} />}
+      {status === 'parsing' && (
+        <main className="flex min-h-screen flex-col items-center gap-8 p-5 pt-16">
+          <ProgressCard pct={wrapped.pct} count={wrapped.count} phase={wrapped.phase} onCancel={wrapped.cancel} />
+          <div className="w-full max-w-[1200px]">
+            <CardSkeleton count={3} format={options.cardFormat} visible={wrapped.phase === 'crunching'} />
+          </div>
+        </main>
       )}
-      {wrapped.status === 'parsing' && (
-        <div className="flex min-h-screen items-center justify-center p-5">
-          <ProgressCard pct={wrapped.pct} count={wrapped.count} onCancel={wrapped.cancel} />
-        </div>
+      {status === 'error' && (
+        <main className="flex min-h-screen flex-col items-center gap-10 p-5 pt-16">
+          <div className="text-center">
+            <ErrorHelp code={wrapped.errorCode ?? 'unknown'} onRetry={wrapped.reset} onSample={startSample} />
+          </div>
+          <ExportGuide id="export-guide" headingLevel={2} />
+        </main>
       )}
-      {wrapped.status === 'error' && (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-5 text-center">
-          <p role="alert" className="max-w-[440px] text-base font-semibold text-ink">
-            {wrapped.error}
-          </p>
-          <button
-            type="button"
-            onClick={wrapped.reset}
-            className="rounded-[14px] bg-green px-7 py-3.5 font-semibold text-bg"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {wrapped.status === 'ready' && wrapped.stats && (
+      {status === 'ready' && wrapped.stats && (
         <ResultsView
           stats={wrapped.stats}
           options={options}
@@ -72,7 +102,6 @@ export default function Page() {
           onDateOrderChange={wrapped.setDateOrder}
         />
       )}
-      <ExportGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

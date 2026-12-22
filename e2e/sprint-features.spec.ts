@@ -236,7 +236,7 @@ test.describe('Sprint v1.1 browser tests', () => {
 
     const [card1Download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download Overview as PNG' }).click(),
+      page.getByRole('button', { name: 'Download PNG: Overview' }).click(),
     ]);
     const card1Path = await card1Download.path();
     expect(card1Path).toBeTruthy();

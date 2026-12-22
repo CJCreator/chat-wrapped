@@ -58,7 +58,7 @@ test.describe('WhatsApp Chat Wrapped flows', () => {
     await page.getByRole('button', { name: 'Try with sample group chat' }).click();
     await expect(page.locator('#card-1')).toBeVisible();
 
-    const downloadBtn = page.getByRole('button', { name: 'Download Overview as PNG' });
+    const downloadBtn = page.getByRole('button', { name: 'Download PNG: Overview' });
 
     const [postDownload] = await Promise.all([
       page.waitForEvent('download'),

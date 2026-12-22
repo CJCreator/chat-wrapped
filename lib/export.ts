@@ -1,10 +1,10 @@
 import { getFontEmbedCSS, toBlob } from 'html-to-image';
 import JSZip from 'jszip';
+import { CACHE_LIMIT, cardCache as cache, clearCardCache } from './cardCache';
 import { CARD_W, POST_H, STORY_H } from './format';
 import type { ShareResult } from '../types/chat';
 
 const PIXEL_RATIO = 1080 / CARD_W; // 2.7 → 1080×1350 (post) or 1080×1920 (story)
-const CACHE_LIMIT = 12;
 
 export interface CardJob { el: HTMLElement; filename: string; cacheKey?: string }
 
@@ -42,12 +42,7 @@ async function renderNow(el: HTMLElement): Promise<Blob> {
   return blob;
 }
 
-/** Oldest entry leaves first. Promises are stored so two callers for one key share one render. */
-const cache = new Map<string, Promise<Blob>>();
-
-export function clearCardCache(): void {
-  cache.clear();
-}
+export { clearCardCache };
 
 /** Render a card to a PNG blob. With a cacheKey the result is kept and reused. */
 export function renderCard(el: HTMLElement, cacheKey?: string): Promise<Blob> {

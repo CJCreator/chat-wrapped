@@ -1,26 +1,7 @@
 'use client';
 
+import { useT } from '@/lib/i18n/I18nProvider';
 import type { WrapOptions } from '@/types/chat';
-
-const DATE_RANGES: { value: WrapOptions['dateRange']; label: string }[] = [
-  { value: 'latest-year', label: 'Latest year' },
-  { value: 'all-time', label: 'All time' },
-];
-const THEMES: { value: WrapOptions['cardTheme']; label: string }[] = [
-  { value: 'dark', label: 'Dark' },
-  { value: 'neon', label: 'Neon' },
-  { value: 'pastel', label: 'Pastel' },
-];
-const FORMATS: { value: WrapOptions['cardFormat']; label: string }[] = [
-  { value: 'post', label: 'Post' },
-  { value: 'story', label: 'Story' },
-];
-const ANONYMIZE: { value: WrapOptions['anonymizeMode']; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'first', label: 'First name' },
-  { value: 'initials', label: 'Initials' },
-  { value: 'mask', label: 'Full mask' },
-];
 
 function Segmented<T extends string>({ label, value, items, disabled, onChange }: {
   label: string; value: T; items: { value: T; label: string }[]; disabled: boolean; onChange: (v: T) => void;
@@ -36,7 +17,7 @@ function Segmented<T extends string>({ label, value, items, disabled, onChange }
             disabled={disabled}
             aria-pressed={item.value === value}
             onClick={() => onChange(item.value)}
-            className={`min-h-11 flex-1 rounded-[10px] px-3 text-sm font-semibold transition outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50 ${
+            className={`min-h-11 min-w-0 flex-1 rounded-[10px] px-3 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50 motion-reduce:transition-none ${
               item.value === value ? 'bg-green text-bg' : 'text-mut hover:text-ink'
             }`}
           >
@@ -57,21 +38,41 @@ interface ControlsProps {
 
 /** The four card settings: date range, theme, format and "Hide names". */
 export function Controls({ options, onChange, disabled, className = '' }: ControlsProps) {
+  const { t } = useT();
   const set = <K extends keyof WrapOptions>(key: K, value: WrapOptions[K]) => onChange({ ...options, [key]: value });
+  const dateRanges: { value: WrapOptions['dateRange']; label: string }[] = [
+    { value: 'latest-year', label: t('results.latestYear') },
+    { value: 'all-time', label: t('results.allTime') },
+  ];
+  const themes: { value: WrapOptions['cardTheme']; label: string }[] = [
+    { value: 'dark', label: t('results.dark') },
+    { value: 'neon', label: t('results.neon') },
+    { value: 'pastel', label: t('results.pastel') },
+  ];
+  const formats: { value: WrapOptions['cardFormat']; label: string }[] = [
+    { value: 'post', label: t('results.formatPost') },
+    { value: 'story', label: t('results.formatStory') },
+  ];
+  const anonymize: { value: WrapOptions['anonymizeMode']; label: string }[] = [
+    { value: 'off', label: t('results.namesOff') },
+    { value: 'first', label: t('results.namesFirst') },
+    { value: 'initials', label: t('results.namesInitials') },
+    { value: 'mask', label: t('results.namesMask') },
+  ];
   return (
     <div className={`flex gap-x-6 gap-y-4 ${className}`}>
-      <Segmented label="Date range" value={options.dateRange} items={DATE_RANGES} disabled={disabled} onChange={(v) => set('dateRange', v)} />
-      <Segmented label="Theme" value={options.cardTheme} items={THEMES} disabled={disabled} onChange={(v) => set('cardTheme', v)} />
-      <Segmented label="Format" value={options.cardFormat} items={FORMATS} disabled={disabled} onChange={(v) => set('cardFormat', v)} />
+      <Segmented label={t('results.dateRange')} value={options.dateRange} items={dateRanges} disabled={disabled} onChange={(v) => set('dateRange', v)} />
+      <Segmented label={t('results.theme')} value={options.cardTheme} items={themes} disabled={disabled} onChange={(v) => set('cardTheme', v)} />
+      <Segmented label={t('results.format')} value={options.cardFormat} items={formats} disabled={disabled} onChange={(v) => set('cardFormat', v)} />
       <label className="flex flex-col gap-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-mut">Hide names</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-mut">{t('results.hideNames')}</span>
         <select
           value={options.anonymizeMode}
           disabled={disabled}
           onChange={(e) => set('anonymizeMode', e.target.value as WrapOptions['anonymizeMode'])}
-          className="min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50"
+          className="min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-50"
         >
-          {ANONYMIZE.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          {anonymize.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
       </label>
     </div>

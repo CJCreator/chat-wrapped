@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { renderCard } from '@/lib/export';
+import { useT } from '@/lib/i18n/I18nProvider';
 
 interface CardZoomProps {
   n: number;
@@ -18,6 +19,7 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
+  const { t } = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -50,11 +52,11 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
     <>
       <button
         type="button"
-        aria-label={`Open ${title} full screen`}
+        aria-label={t('results.zoomOpen', { title })}
         aria-describedby={`card-${n}`}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="block w-full cursor-zoom-in text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-default"
+        className="block w-full cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-default"
       >
         {children}
       </button>
@@ -62,7 +64,7 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Card preview"
+          aria-label={t('results.zoomDialog')}
           className="fixed inset-0 z-50 flex flex-col items-center gap-4 overflow-y-auto bg-bg/95 p-4"
         >
           <div className="flex w-full max-w-md justify-end">
@@ -72,15 +74,15 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
               onClick={() => setOpen(false)}
               className="min-h-11 rounded-xl border border-line bg-card px-5 text-sm font-semibold text-ink hover:bg-elev focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
             >
-              Close
+              {t('results.zoomClose')}
             </button>
           </div>
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt={`${title} card preview`} className="h-auto w-full max-w-md rounded-2xl" />
+            <img src={url} alt={t('results.zoomAlt', { title })} className="h-auto w-full max-w-md rounded-2xl" />
           ) : (
             <p role="status" className="text-sm text-mut">
-              {failed ? 'Could not make the image. Please try again.' : 'Preparing preview…'}
+              {failed ? t('results.exportFailed') : t('results.zoomPreparing')}
             </p>
           )}
         </div>,

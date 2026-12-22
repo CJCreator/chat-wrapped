@@ -1,18 +1,32 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import dynamic from 'next/dynamic';
+import { useRef, useState, type CSSProperties } from 'react';
+import { Play } from 'lucide-react';
 import { CARDS, CARD_TITLES, PERSONAL_CARD_NO, PERSONAL_CARD_TITLE, PersonalCard } from '@/components/cards';
+import { LanguageToggle } from '@/components/LanguageToggle';
 import { VerifyNote } from '@/components/VerifyNote';
 import { accentVars } from '@/lib/color';
 import { downloadAll, shareAll, type CardJob } from '@/lib/export';
-import { cardHasContent, nf } from '@/lib/format';
+import { useT } from '@/lib/i18n/I18nProvider';
+import { useShareLoop } from '@/lib/shareLoop';
+import { useDeck } from '@/lib/useDeck';
 import type { WrapOptions } from '@/types/chat';
 import type { ChatStatsView, CoverOptions, DateOrder, ParseReport } from '@/lib/types';
 import { CardBlock } from './CardBlock';
+import { CardDots } from './CardDots';
 import { Controls } from './Controls';
 import { CoverEditor } from './CoverEditor';
+import { CustomizeSheet } from './CustomizeSheet';
+import { NamesHint } from './NamesHint';
 import { ParseSummary } from './ParseSummary';
 import { PeoplePicker } from './PeoplePicker';
+import { ShareToast } from './ShareToast';
+
+const StoryViewer = dynamic(() => import('@/components/story/StoryViewer').then((m) => m.StoryViewer), {
+  // Without a boundary of its own, loading the chunk would hide the whole results page behind the skeleton.
+  ssr: false,
+});
 
 interface ResultsViewProps {
   stats: ChatStatsView;
@@ -28,57 +42,23 @@ interface ResultsViewProps {
 }
 
 const EMPTY_COVER: CoverOptions = { title: '', photo: null, accent: null };
-const MESSAGE_CAP = 100_000;
 const identity = (sender: string) => sender;
 
-const focusRing = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
-const bulkButton = `min-h-11 rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 ${focusRing}`;
-
-function bulkLabel(verb: 'Share' | 'Download', count: number, all: boolean) {
-  return `${verb}${all ? ' all' : ''} ${count} card${count === 1 ? '' : 's'}`;
-}
+const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
+const bulkButton = `min-h-11 min-w-0 rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 motion-reduce:transition-none ${focusRing}`;
 
 function BulkButtons({ disabled, count, all, onShare, onDownload, className }: {
   disabled: boolean; count: number; all: boolean; onShare: () => void; onDownload: () => void; className: string;
 }) {
+  const { t } = useT();
   return (
     <div className={className}>
-      <button type="button" disabled={disabled || count === 0} onClick={onShare} className={`${bulkButton} border border-line text-ink hover:bg-elev`}>
-        {bulkLabel('Share', count, all)}
+      <button type="button" disabled={disabled || count === 0} onClick={onShare} className={`${bulkButton} bg-green text-bg hover:brightness-110`}>
+        {t(all ? 'results.shareAllCount' : 'results.shareCount', { count })}
       </button>
-      <button type="button" disabled={disabled || count === 0} onClick={onDownload} className={`${bulkButton} bg-green text-bg hover:brightness-110`}>
-        {bulkLabel('Download', count, all)}
+      <button type="button" disabled={disabled || count === 0} onClick={onDownload} className={`${bulkButton} border border-line text-ink hover:bg-elev`}>
+        {t(all ? 'results.downloadAllCount' : 'results.downloadCount', { count })}
       </button>
-    </div>
-  );
-}
-
-function CustomizeSheet({ options, onChange, disabled, onClose }: {
-  options: WrapOptions; onChange: (next: WrapOptions) => void; disabled: boolean; onClose: () => void;
-}) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-end bg-bg/70 sm:hidden" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Customize cards"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border-t border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-xl">Customize cards</h2>
-          <button type="button" autoFocus onClick={onClose} className={`min-h-11 rounded-xl bg-green px-5 text-sm font-bold text-bg ${focusRing}`}>
-            Done
-          </button>
-        </div>
-        <Controls options={options} onChange={onChange} disabled={disabled} className="flex-col" />
-      </div>
     </div>
   );
 }
@@ -86,41 +66,50 @@ function CustomizeSheet({ options, onChange, disabled, onClose }: {
 export function ResultsView({
   stats, options, onOptionsChange, onBack, pending, version, report, person, onPersonChange, onDateOrderChange,
 }: ResultsViewProps) {
+  const { t } = useT();
+  const deck = useDeck(stats);
+  const loop = useShareLoop();
   const [exporting, setExporting] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [bulkStatus, setBulkStatus] = useState('');
   const [cover, setCover] = useState<CoverOptions>(EMPTY_COVER);
   const [coverRev, setCoverRev] = useState(0);
-  const [overrides, setOverrides] = useState<ReadonlyMap<number, boolean>>(new Map());
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const locked = exporting || pending;
 
   const accent = cover.accent ? accentVars(cover.accent, options.cardTheme) : null;
   const wrapperStyle = accent ? (accent.vars as CSSProperties) : undefined;
   const title = cover.title.trim() || stats.groupTitle;
+  // Blocks and bulk exports key their PNGs on the cover plus their own headline; only the story needs the combined counter.
+  const storyRevision = coverRev + deck.contentRev;
 
-  const personalShown = stats.personal !== null;
-  const rendered = [...CARDS.map((_, i) => i + 1), ...(personalShown ? [PERSONAL_CARD_NO] : [])];
-  const isIncluded = (n: number) => overrides.get(n) ?? cardHasContent(n, stats);
-  const includedCards = rendered.filter(isIncluded);
-  const allIncluded = includedCards.length === rendered.length;
-  const setIncluded = (n: number, value: boolean) => setOverrides((prev) => new Map(prev).set(n, value));
+  const gridEntries = deck.entries.filter((entry) => entry.n !== PERSONAL_CARD_NO);
+  const personalEntry = deck.entries.find((entry) => entry.n === PERSONAL_CARD_NO);
+  const count = deck.included.length;
+  const allIncluded = deck.entries.every((entry) => entry.skipped || entry.included);
 
   const changeCover = (next: CoverOptions) => {
     setCover(next);
     setCoverRev((r) => r + 1);
   };
 
+  const resetAll = () => {
+    deck.reset();
+    setBulkStatus(t('results.resetDone'));
+  };
+
   const exportAll = async (action: (cards: CardJob[], zipName: string) => Promise<'shared' | 'downloaded' | 'cancelled'>) => {
     if (locked) return;
     const jobs: CardJob[] = [];
-    for (const n of includedCards) {
+    for (const n of deck.included) {
       const el = document.getElementById(`card-${n}`);
       if (!el) continue;
       jobs.push({
         el,
         filename: `wrapped-${n}-${options.cardFormat}.png`,
-        cacheKey: `${n}-${options.cardFormat}-${options.cardTheme}-${version}-${coverRev}`,
+        cacheKey: `${n}-${options.cardFormat}-${options.cardTheme}-${version}-${coverRev}-${deck.headlines.get(n) ?? ''}`,
       });
     }
     if (jobs.length === 0) return;
@@ -128,9 +117,12 @@ export function ResultsView({
     setBulkStatus('');
     try {
       const outcome = await action(jobs, `chat-wrapped-${options.cardFormat}.zip`);
-      if (outcome !== 'cancelled') setBulkStatus(outcome === 'shared' ? 'Shared' : 'Saved');
+      if (outcome !== 'cancelled') {
+        setBulkStatus(t(outcome === 'shared' ? 'results.shared' : 'results.saved'));
+        loop.notify(outcome);
+      }
     } catch {
-      setBulkStatus('Could not make the images. Please try again.');
+      setBulkStatus(t('results.exportFailed'));
     } finally {
       setExporting(false);
     }
@@ -138,48 +130,67 @@ export function ResultsView({
 
   const handleShare = () => exportAll(shareAll);
   const handleDownload = () => exportAll(downloadAll);
-  const statusLine = includedCards.length === 0 ? 'Pick at least one card.' : bulkStatus;
+  const statusLine = count === 0 ? t('results.pickOne') : bulkStatus;
 
-  const blockProps = (n: number, cardTitle: string) => ({
-    n,
-    title: cardTitle,
-    filename: `wrapped-${n}-${options.cardFormat}.png`,
-    theme: options.cardTheme,
-    format: options.cardFormat,
-    version,
-    revision: coverRev,
-    included: isIncluded(n),
-    onIncludedChange: (value: boolean) => setIncluded(n, value),
-    wrapperStyle,
-    pending,
-    busy: locked,
-    onBusyChange: setExporting,
-  });
+  const blockProps = (n: number, cardTitle: string) => {
+    const entry = deck.entries.find((e) => e.n === n);
+    return {
+      n,
+      title: cardTitle,
+      filename: `wrapped-${n}-${options.cardFormat}.png`,
+      theme: options.cardTheme,
+      format: options.cardFormat,
+      version,
+      revision: coverRev,
+      hidden: entry?.hidden ?? false,
+      skipped: entry?.skipped ?? false,
+      onHiddenChange: (hide: boolean) => deck.setHidden(n, hide),
+      headline: deck.headlines.get(n),
+      onHeadlineChange: (text: string | null) => deck.setHeadline(n, text),
+      positionLabel: deck.positionLabel(n),
+      onExported: loop.notify,
+      wrapperStyle,
+      pending,
+      busy: locked,
+      onBusyChange: setExporting,
+    };
+  };
 
   return (
     <main className="min-h-screen bg-bg pb-32 text-ink sm:pb-16">
       <div className="sticky top-0 z-20 border-b border-line bg-card">
-        <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between px-4 sm:hidden">
-          <button type="button" onClick={onBack} className={`min-h-11 text-sm font-semibold text-mut hover:text-ink ${focusRing}`}>
-            &larr; Start over
+        <div className="mx-auto flex h-14 max-w-[1240px] items-center justify-between gap-2 px-4 sm:hidden">
+          <button type="button" onClick={onBack} className={`min-h-11 min-w-0 text-sm font-semibold text-mut hover:text-ink ${focusRing}`}>
+            {t('results.startOver')}
           </button>
+          <LanguageToggle />
           <button
             type="button"
             disabled={locked}
             onClick={() => setSheetOpen(true)}
-            className={`min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50 ${focusRing}`}
+            className={`min-h-11 min-w-0 rounded-xl border border-line px-4 text-sm font-semibold text-ink disabled:opacity-50 ${focusRing}`}
           >
-            Customize
+            {t('results.customize')}
           </button>
         </div>
         <div className="mx-auto hidden max-w-[1240px] flex-wrap items-end gap-x-6 gap-y-3 px-8 py-3 sm:flex">
           <button type="button" onClick={onBack} className={`min-h-11 self-center text-sm font-semibold text-mut hover:text-ink ${focusRing}`}>
-            &larr; Start over
+            {t('results.startOver')}
           </button>
           <Controls options={options} onChange={onOptionsChange} disabled={locked} className="flex-wrap items-end" />
+          <button
+            type="button"
+            aria-label={t('results.resetLabel')}
+            disabled={locked}
+            onClick={resetAll}
+            className={`min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:bg-elev disabled:opacity-50 ${focusRing}`}
+          >
+            {t('results.reset')}
+          </button>
+          <LanguageToggle className="self-center" />
           <BulkButtons
             disabled={locked}
-            count={includedCards.length}
+            count={count}
             all={allIncluded}
             onShare={handleShare}
             onDownload={handleDownload}
@@ -192,13 +203,37 @@ export function ResultsView({
         <header className="py-8">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-4xl leading-tight tracking-tight">{title}</h1>
-            <span className="rounded-full bg-elev px-3 py-1 text-xs font-semibold text-green">Parsed locally</span>
+            <span className="rounded-full bg-elev px-3 py-1 text-xs font-semibold text-green">{t('results.parsedLocally')}</span>
           </div>
           <p className="mt-2 text-sm text-mut">{stats.rangeLabel}</p>
           {report && <ParseSummary report={report} pending={pending} onDateOrderChange={onDateOrderChange} />}
-          {options.dateRange === 'all-time' && (
-            <p className="mt-1 text-xs text-mut">All time uses the newest {nf(MESSAGE_CAP)} messages.</p>
-          )}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={locked || count === 0}
+              aria-describedby={count === 0 ? 'story-empty' : undefined}
+              onClick={() => setStoryOpen(true)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl bg-green px-5 text-sm font-bold text-bg hover:brightness-110 disabled:opacity-50 ${focusRing}`}
+            >
+              <Play aria-hidden className="size-4 fill-current" />
+              {t('results.playStory')}
+            </button>
+            {loop.inviteVisible && (
+              <button
+                type="button"
+                onClick={loop.open}
+                className={`min-h-11 rounded-xl border border-line px-5 text-sm font-semibold text-ink hover:bg-elev ${focusRing}`}
+              >
+                {t('results.inviteFriends')}
+              </button>
+            )}
+          </div>
+          {count === 0 && <p id="story-empty" className="sr-only">{t('results.storyEmpty')}</p>}
+          <NamesHint
+            mode={options.anonymizeMode}
+            disabled={locked}
+            onUseFirstNames={() => onOptionsChange({ ...options, anonymizeMode: 'first' })}
+          />
           {statusLine && <p role="status" className="mt-2 text-sm font-semibold text-green">{statusLine}</p>}
           <button
             type="button"
@@ -207,7 +242,7 @@ export function ResultsView({
             onClick={() => setCoverOpen((open) => !open)}
             className={`mt-4 min-h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink hover:bg-elev ${focusRing}`}
           >
-            Edit cover card
+            {t('results.editCover')}
           </button>
           {coverOpen && (
             <div id="cover-editor" className="mt-3">
@@ -227,33 +262,49 @@ export function ResultsView({
         <div className="relative">
           {pending && (
             <p role="status" className="pointer-events-none absolute inset-x-0 top-8 z-10 text-center text-sm font-semibold text-ink">
-              Updating cards…
+              {t('results.updating')}
             </p>
           )}
           <div
+            ref={scrollerRef}
             data-cards-grid
+            role="region"
+            aria-label={t('results.cards')}
+            tabIndex={0}
             aria-busy={locked}
             data-pending={pending || undefined}
-            className={`relative -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 transition-opacity sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-8 sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:snap-start ${
+            className={`relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-4 sm:scroll-px-0 transition-opacity motion-reduce:transition-none sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-8 sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:snap-start ${focusRing} ${
               pending ? 'opacity-40' : ''
             }`}
           >
-            {CARDS.map((Card, i) => (
-              <CardBlock key={i} {...blockProps(i + 1, CARD_TITLES[i])}>
-                <Card stats={stats} nameOf={identity} format={options.cardFormat} cover={cover} />
-              </CardBlock>
-            ))}
+            {gridEntries.map((entry) => {
+              const Card = CARDS[entry.n - 1];
+              return (
+                <CardBlock
+                  key={entry.n}
+                  {...blockProps(entry.n, CARD_TITLES[entry.n - 1])}
+                  move={{
+                    canUp: deck.canMove(entry.n, -1),
+                    canDown: deck.canMove(entry.n, 1),
+                    onMove: (dir) => deck.move(entry.n, dir),
+                  }}
+                >
+                  <Card stats={stats} nameOf={identity} format={options.cardFormat} cover={cover} />
+                </CardBlock>
+              );
+            })}
           </div>
+          <CardDots scrollerRef={scrollerRef} titles={gridEntries.map((entry) => CARD_TITLES[entry.n - 1])} />
         </div>
 
         <section aria-labelledby="who-are-you" className="mt-12">
-          <h2 id="who-are-you" className="font-display text-2xl">Who are you?</h2>
+          <h2 id="who-are-you" className="font-display text-2xl">{t('results.whoAreYou')}</h2>
           <div className="mt-3">
             <PeoplePicker people={stats.people} selected={person} disabled={locked} onSelect={onPersonChange} />
           </div>
-          {personalShown && (
-            <div className={`mt-6 transition-opacity sm:grid sm:grid-cols-3 sm:gap-8 ${pending ? 'opacity-40' : ''}`}>
-              <CardBlock {...blockProps(PERSONAL_CARD_NO, PERSONAL_CARD_TITLE)} shareLabel="Share my card">
+          {personalEntry && (
+            <div className={`mt-6 transition-opacity motion-reduce:transition-none sm:grid sm:grid-cols-3 sm:gap-8 ${pending ? 'opacity-40' : ''}`}>
+              <CardBlock {...blockProps(PERSONAL_CARD_NO, PERSONAL_CARD_TITLE)} shareLabel={t('results.shareMine')}>
                 <PersonalCard stats={stats} nameOf={identity} format={options.cardFormat} cover={cover} />
               </CardBlock>
             </div>
@@ -267,11 +318,12 @@ export function ResultsView({
 
       <div
         data-action-bar
+        inert={sheetOpen}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden"
       >
         <BulkButtons
           disabled={locked}
-          count={includedCards.length}
+          count={count}
           all={allIncluded}
           onShare={handleShare}
           onDownload={handleDownload}
@@ -279,9 +331,32 @@ export function ResultsView({
         />
       </div>
 
-      {sheetOpen && (
-        <CustomizeSheet options={options} onChange={onOptionsChange} disabled={locked} onClose={() => setSheetOpen(false)} />
+      <CustomizeSheet
+        open={sheetOpen}
+        options={options}
+        disabled={locked}
+        onChange={onOptionsChange}
+        onReset={resetAll}
+        onClose={() => setSheetOpen(false)}
+      />
+
+      {storyOpen && (
+        <StoryViewer
+          stats={stats}
+          cards={deck.included}
+          theme={options.cardTheme}
+          wrapperStyle={wrapperStyle}
+          cover={cover}
+          headlines={deck.headlines}
+          version={version}
+          revision={storyRevision}
+          onClose={() => setStoryOpen(false)}
+          onExported={loop.notify}
+        />
       )}
+
+      <p data-deck-announcer role="status" className="sr-only">{deck.announcement}</p>
+      <ShareToast open={loop.toastOpen} onClose={loop.close} />
     </main>
   );
 }

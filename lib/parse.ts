@@ -1,8 +1,8 @@
 import { ChatFileError } from './errors';
+import { MAX_MESSAGES } from './limits';
 import { readChatFile } from './readFile';
 import type { ChatMessage, DateOrder, DateOrderSource, MediaType, ParsedChat, ParseOptions, ParseProgress } from './types';
 
-const MAX_MESSAGES = 100_000;
 const DEFAULT_TITLE = 'Your Group Chat';
 /** The first pass (sniffing) takes this share of the progress bar; the second pass takes the rest. */
 const SNIFF_SHARE = 30;

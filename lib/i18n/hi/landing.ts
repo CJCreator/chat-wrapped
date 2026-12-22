@@ -1,0 +1,26 @@
+import type { HiComplete } from './types';
+
+export const landing: HiComplete['landing'] = {
+  privacy: 'आपकी चैट इस डिवाइस से बाहर नहीं जाती',
+  brand: 'Chat Wrapped',
+  headlineStart: 'आपकी ग्रुप चैट,',
+  headlineEnd: 'Wrapped.',
+  subline: 'अपने WhatsApp export से बनाइए शेयर करने लायक कार्ड। कौन सबसे ज़्यादा बोलता है, कौन सबसे जल्दी रिप्लाई करता है, और बहुत कुछ।',
+  dropPointer: 'अपनी चैट export यहाँ ड्रॉप करें',
+  dropTouch: 'अपनी चैट export चुनें',
+  accept: 'WhatsApp की .txt या .zip फ़ाइल, {max} मैसेज तक',
+  chooseFile: 'चैट फ़ाइल चुनें',
+  trySample: 'सैंपल ग्रुप चैट आज़माएँ',
+  trustNoUploads: 'कोई अपलोड नहीं',
+  trustNoAccounts: 'कोई अकाउंट नहीं',
+  trustOffline: 'ऑफ़लाइन चलता है',
+  guideLink: 'WhatsApp चैट export कैसे करें',
+  bannerText: 'आप {app} के ब्राउज़र में हैं। यहाँ इमेज सेव और शेयर करना शायद न चले।',
+  thisApp: 'इस ऐप',
+  openChrome: 'Chrome में खोलें',
+  openSafari: 'Safari में खोलें',
+  copyLink: 'लिंक कॉपी करें',
+  dismiss: 'बंद करें',
+  pageLink: 'पेज का लिंक',
+  footer: 'WhatsApp से कोई संबंध नहीं। मज़े के लिए बनाया है, आपके ब्राउज़र में चलता है।',
+};

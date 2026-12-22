@@ -142,7 +142,9 @@ export type WorkerIn =
   | { type: 'reparse'; requestId: number; dateOrder: DateOrder }
   | { type: 'cancel' };
 
+export type ProgressPhase = 'reading' | 'crunching';
+
 export type WorkerOut =
-  | { type: 'progress'; requestId: number; pct: number; count: number }
+  | { type: 'progress'; requestId: number; pct: number; count: number; phase: ProgressPhase }
   | { type: 'done'; requestId: number; messages: number; stats: ChatStatsView; report: ParseReport }
   | { type: 'error'; requestId: number; message: string; code: ChatFileErrorCode };

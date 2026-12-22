@@ -20,7 +20,9 @@ Drop in a chat export and get a set of cards, each as a PNG sized for a post (10
 8. **Duo of the Year** — the pair with the most back-and-forth.
 9. **Year in Months** — a month-by-month bar chart with the busiest and quietest month.
 
-Pick yourself from the member list to get a personal card, **Your year in the chat**. You can also rename the cover card, add a group photo (it stays on your device) and choose an accent colour, and leave any card out of "Share all" or "Download all".
+Pick yourself from the member list to get a personal card, **Your year in the chat**. You can also rename the cover card, add a group photo (it stays on your device) and choose an accent colour, and hide any card from "Share all" or "Download all".
+
+Play the cards as a full-screen story, reorder or hide cards, and edit any card's headline. Your theme, format, name hiding, card order, hidden cards and language are remembered in this browser; your chat never is. After you share or download a card, a short caption with the site address and an Open WhatsApp link appears. An Install app button appears in browsers that allow installing the site, and the export steps sit on the home page. The site is in English and Hindi; the cards stay in English.
 
 You can switch between the latest year and all time, pick a theme (dark, neon, pastel), and hide names (first name, initials, or a full mask that also hides quoted text and top words). Phone numbers are always masked.
 
@@ -28,7 +30,7 @@ You can switch between the latest year and all time, pick a theme (dark, neon, p
 
 - The file is read and processed in a background worker on your device. Nothing is sent to a server; there is no backend, account, or analytics.
 - A security rule (CSP) limits the page to requests to its own address.
-- Nothing is saved. Closing or reloading the page discards the chat.
+- Your chat is never saved. Closing or reloading the page discards it. This browser keeps only your display settings: theme, format, name hiding, card order, hidden cards and language. Names, edited headlines, the cover title and the cover photo are never kept.
 - After the first visit the site works offline.
 
 ## How to use it
@@ -82,7 +84,7 @@ Without it, the footer reads "100% on-device" and no preview image is advertised
 
 ### Deploying
 
-The build is a plain static site in `out/`, so any static host works. On Vercel, use build command `npm run build` and output directory `out`. Builds made on Vercel leave out `/cards-check`, the card stress-test page used by the browser tests.
+The build is a plain static site in `out/`, so any static host works. On Vercel, use build command `npm run build` and output directory `out`. Builds made on Vercel leave out `/cards-check` and `/og-check`, the test pages used by the browser tests and the preview-image script.
 
 ## Project layout
 
@@ -103,7 +105,7 @@ Built with Next.js (static export), TypeScript and Tailwind CSS.
 
 ## Known limits
 
-- Tested in desktop Chromium, including phone-sized screens. Sharing and PNG export on real iPhones, Android phones and in-app browsers have not been fully verified; if the share button misbehaves, open the site in Chrome or Safari.
+- Tested in desktop Chromium, including phone-sized screens. Sharing and PNG export on real iPhones, Android phones and in-app browsers have not been fully verified; if the share button misbehaves, open the site in Chrome or Safari. The story viewer and install button have not yet been checked on real phones.
 - Exports in languages other than English and Hindi may have system lines (joins, deleted messages) counted as normal messages.
 - Very large chats can be slow or run out of memory on older phones.
 

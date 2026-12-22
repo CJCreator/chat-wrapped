@@ -11,6 +11,7 @@ import type {
   ParseProgress,
   ParseReport,
   PersonalStats,
+  ProgressPhase,
   WorkerIn,
   WorkerOut,
 } from './types';
@@ -45,10 +46,10 @@ export function createSession(deps: SessionDeps) {
   let shownCount = 0;
 
   /** Last step before posting: pct and count only ever go up within one parse. */
-  const postProgress = (pct: number, count: number) => {
+  const postProgress = (pct: number, count: number, phase: ProgressPhase = 'reading') => {
     shownPct = Math.max(shownPct, pct);
     shownCount = Math.max(shownCount, count);
-    deps.post({ type: 'progress', requestId: latestId, pct: shownPct, count: shownCount });
+    deps.post({ type: 'progress', requestId: latestId, pct: shownPct, count: shownCount, phase });
   };
 
   const clear = () => {
@@ -115,7 +116,7 @@ export function createSession(deps: SessionDeps) {
       groupTitle = parsed.groupTitle;
       report = summarize(parsed);
       parsing = false;
-      postProgress(100, messages.length);
+      postProgress(100, messages.length, 'crunching');
       publish(report);
     } catch (error) {
       if (stale()) return;

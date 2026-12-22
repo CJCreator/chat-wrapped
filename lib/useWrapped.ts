@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WrapOptions } from '@/types/chat';
 import { applyAnonymization } from './anonymize';
-import { ERROR_COPY } from './errors';
+import { ERROR_COPY, type ChatFileErrorCode } from './errors';
+import { clearCardCache } from './cardCache';
 import { sampleStats, samplePersonal } from './sample';
-import type { AnonymizeMode, ChatStatsView, DateOrder, DateRange, ParseReport, WorkerIn, WorkerOut } from './types';
+import type { AnonymizeMode, ChatStatsView, DateOrder, DateRange, ParseReport, ProgressPhase, WorkerIn, WorkerOut } from './types';
 
 export type WrappedStatus = 'idle' | 'parsing' | 'ready' | 'error';
 
@@ -18,6 +19,8 @@ export function useWrapped() {
   const [stats, setStats] = useState<ChatStatsView | null>(null);
   const [report, setReport] = useState<ParseReport | null>(null);
   const [error, setError] = useState('');
+  const [errorCode, setErrorCode] = useState<ChatFileErrorCode | null>(null);
+  const [phase, setPhase] = useState<ProgressPhase>('reading');
   const [pending, setPending] = useState(false);
   const [person, setPersonState] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
@@ -32,8 +35,9 @@ export function useWrapped() {
     setVersion((v) => v + 1);
   }, []);
 
-  const fail = useCallback((message: string) => {
+  const fail = useCallback((message: string, code: ChatFileErrorCode) => {
     setError(message);
+    setErrorCode(code);
     setPending(false);
     setStatus('error');
   }, []);
@@ -47,6 +51,7 @@ export function useWrapped() {
       if (out.type === 'progress') {
         setPct(out.pct);
         setCount(out.count);
+        setPhase(out.phase);
       } else if (out.type === 'done') {
         showStats(out.stats);
         setReport(out.report);
@@ -54,11 +59,11 @@ export function useWrapped() {
         setPending(false);
         setStatus('ready');
       } else {
-        fail(out.message);
+        fail(out.message, out.code);
       }
     };
-    worker.onmessageerror = () => fail(ERROR_COPY.unknown);
-    worker.onerror = () => fail(ERROR_COPY.unknown);
+    worker.onmessageerror = () => fail(ERROR_COPY.unknown, 'unknown');
+    worker.onerror = () => fail(ERROR_COPY.unknown, 'unknown');
     workerRef.current = worker;
     return worker;
   }, [fail, showStats]);
@@ -80,11 +85,14 @@ export function useWrapped() {
 
   const loadFile = useCallback((file: File, options: WrapOptions) => {
     fromSample.current = false;
+    clearCardCache();
     clearPerson();
     setReport(null);
     setPct(0);
     setCount(0);
+    setPhase('reading');
     setError('');
+    setErrorCode(null);
     setPending(false);
     setStatus('parsing');
     workerRef.current?.postMessage({
@@ -98,9 +106,11 @@ export function useWrapped() {
 
   const loadSample = useCallback((options: WrapOptions) => {
     fromSample.current = true;
+    clearCardCache();
     clearPerson();
     setReport(null);
     setError('');
+    setErrorCode(null);
     setPending(false);
     showSample(options.anonymizeMode, null);
     setStatus('ready');
@@ -142,15 +152,18 @@ export function useWrapped() {
     startWorker();
     requestId.current += 1;
     fromSample.current = false;
+    clearCardCache();
     clearPerson();
     setStats(null);
     setReport(null);
     setError('');
+    setErrorCode(null);
     setPending(false);
     setPct(0);
     setCount(0);
+    setPhase('reading');
     setStatus('idle');
   }, [clearPerson, startWorker]);
 
-  return { status, pct, count, stats, report, person, error, pending, version, loadFile, loadSample, setRange, setAnonymize, setPerson, setDateOrder, cancel: reset, reset };
+  return { status, pct, count, phase, stats, report, person, error, errorCode, pending, version, loadFile, loadSample, setRange, setAnonymize, setPerson, setDateOrder, cancel: reset, reset };
 }

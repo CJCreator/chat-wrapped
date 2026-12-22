@@ -7,6 +7,7 @@ interface MatrixCase {
   photo?: boolean;
   title?: string;
   accent?: string;
+  headline?: 'max' | 'max-hi';
 }
 
 const SIXTY_CHAR_TITLE = 'Engineering Squad Weekend Trip Planning Group Chat 2026 Edit';
@@ -28,12 +29,24 @@ const CASES: MatrixCase[] = [
     title: SIXTY_CHAR_TITLE,
     accent: '#FFFF00',
   })),
+  ...(['stress', 'longname'] as const).flatMap((scenario) =>
+    (['dark', 'pastel'] as const).flatMap((theme) =>
+      (['post', 'story'] as const).flatMap((format) =>
+        (['max', 'max-hi'] as const).map((headline) => ({ scenario, format, theme, headline }))
+      )
+    )
+  ),
 ];
 
 test.describe('Sprint card layouts, hero markers, and clip checks', () => {
-  for (const { scenario, format, theme, photo, title, accent } of CASES) {
-    const labelSuffix = photo ? ' (cover photo + 60-char title + #FFFF00)' : '';
-    test(`/cards-check ${scenario} / ${format} / ${theme}${labelSuffix}`, async ({ page }) => {
+  for (const { scenario, format, theme, photo, title, accent, headline } of CASES) {
+    const labelSuffix = [
+      photo ? 'cover photo + 60-char title + #FFFF00' : '',
+      headline ? `headline=${headline}` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    test(`/cards-check ${scenario} / ${format} / ${theme}${labelSuffix ? ` (${labelSuffix})` : ''}`, async ({ page }) => {
       const queryParts = [
         `scenario=${scenario}`,
         `format=${format}`,
@@ -42,6 +55,7 @@ test.describe('Sprint card layouts, hero markers, and clip checks', () => {
       if (photo) queryParts.push('photo=1');
       if (title) queryParts.push(`title=${encodeURIComponent(title)}`);
       if (accent) queryParts.push(`accent=${encodeURIComponent(accent)}`);
+      if (headline) queryParts.push(`headline=${encodeURIComponent(headline)}`);
 
       await page.goto(`/cards-check?${queryParts.join('&')}`);
       await expect(page.locator('[data-card]')).toHaveCount(10);
@@ -65,6 +79,24 @@ test.describe('Sprint card layouts, hero markers, and clip checks', () => {
 
       if (title) {
         await expect(page.locator('#card-1')).toContainText(title);
+      }
+
+      if (headline) {
+        await expect(page.locator('h2[data-custom-headline]')).toHaveCount(10);
+        const headlineOverflows = await page.evaluate(() => {
+          const problems: string[] = [];
+          for (const h2 of Array.from(document.querySelectorAll('h2[data-custom-headline]'))) {
+            const card = h2.closest('[data-card]');
+            if (!card) continue;
+            const hRect = h2.getBoundingClientRect();
+            const cRect = card.getBoundingClientRect();
+            if (hRect.right > cRect.right + 0.5) {
+              problems.push(`Custom headline right overflow (+${(hRect.right - cRect.right).toFixed(1)}px)`);
+            }
+          }
+          return problems;
+        });
+        expect(headlineOverflows).toEqual([]);
       }
 
       const overflows = await page.evaluate(() => {

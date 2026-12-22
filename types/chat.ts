@@ -4,7 +4,7 @@ export type {
   ChatMessage, ChatStats, ChatStatsView, CardFormat, ThemeName, DateRange, ChatPersonality, ParseProgress, ParsedChat,
   MediaType, DateOrder, DateOrderSource, ParseOptions, ParseReport,
   Person, GhostAward, CountAward, MediaAward, GroupAwards, Duo, MonthCount, MonthlyActivity, PersonalStats,
-  CoverOptions, CardProps, WorkerIn, WorkerOut,
+  CoverOptions, CardProps, WorkerIn, WorkerOut, ProgressPhase,
 } from '../lib/types';
 
 export interface WrapOptions {

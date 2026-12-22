@@ -17,8 +17,8 @@
 
 /* Inline so the font variables (set on <html> by next/font) resolve where they are used. */
 @theme inline {
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", sans-serif;
 }
 
 /* Cards read these so themes swap per card. Mirrors lib/theme.ts: change both together. Dark is the default. */
@@ -54,3 +54,17 @@
 }
 
 body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+
+/* Devanagari needs more line height than the tight display leading. Card text is lang="en", so cards are untouched. */
+:lang(hi) :is(h1, h2, h3) { line-height: 1.3; }
+
+/* Hindi readers never see the English first frame. The 1.5 s animation reveals the page if JavaScript fails. */
+html[data-lang="hi"]:not([data-i18n-ready]) body { visibility: hidden; animation: cw-reveal 0s 1.5s forwards; }
+@keyframes cw-reveal { to { visibility: visible; } }
+
+/* Native dialogs (story, Customize sheet) lock the page scroll with no JavaScript. */
+html:has(dialog[open]) { overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

@@ -2,6 +2,8 @@
 
 import { useMemo, useSyncExternalStore, type CSSProperties } from 'react';
 import { CARDS, PersonalCard } from '@/components/cards';
+import { CardScopeContext } from '@/components/cards/scope';
+import { HEADLINE_MAX, clipGraphemes } from '@/lib/cardText';
 import { accentVars } from '@/lib/color';
 import { peopleOf } from '@/lib/range';
 import { THEMES } from '@/lib/theme';
@@ -12,7 +14,9 @@ import type {
 /**
  * Stress test for the cards: ugly names, big numbers, and sparse data. Not linked from the app.
  * Open /cards-check?scenario=stress|tiny|empty|one|biggroup|longname&format=post|story&theme=dark|neon|pastel
- * Optional: &photo=1 (generated cover photo), &title=Any+name (cover title), &accent=%23rrggbb (accent colour).
+ * Optional: &photo=1 (generated cover photo), &title=Any+name (cover title), &accent=%23rrggbb (accent colour),
+ * &headline=Any+text (custom card headline, clipped to the real maximum). &headline=max fills the maximum with wide
+ * English letters, &headline=max-hi with Devanagari conjuncts.
  */
 const longName = 'Bartholomew Montgomery Smithee'; // 30 characters
 const veryLongName = 'Priyadarshini Venkataraghavan'; // 29 characters
@@ -20,6 +24,12 @@ const veryLongPartner = 'Venkatalakshmi Subramaniam';
 const emojiName = '🔥🔥 Party Squad 🎉🎊';
 const rtlName = 'محمد عبد الرحمن العلي';
 const maskedPhone = 'Member 1';
+
+/** Widest-case headlines for the clip test; the page clips them to HEADLINE_MAX graphemes. */
+const HEADLINE_SAMPLES: Record<string, string> = {
+  max: 'W'.repeat(HEADLINE_MAX),
+  'max-hi': 'क्षत्रज्ञ श्रीमती द्वारका '.repeat(HEADLINE_MAX),
+};
 
 const EVENING_HEAVY = [3, 2, 1, 1, 1, 2, 4, 7, 10, 12, 13, 15, 18, 16, 14, 15, 17, 20, 24, 30, 38, 46, 52, 60];
 
@@ -309,9 +319,10 @@ const choices =<T extends string>(key: string, options: T[], value: T) => (
 
 export default function CardsCheck() {
   const search = useSyncExternalStore(subscribe, getSearch, getServerSearch);
-  const { scenario, format, theme, photo, title, accent } = useMemo(() => {
+  const { scenario, format, theme, photo, title, accent, headline } = useMemo(() => {
     const params = new URLSearchParams(search);
     const accentParam = params.get('accent');
+    const headlineParam = params.get('headline') ?? '';
     return {
       scenario: pick(SCENARIOS, params.get('scenario'), 'stress'),
       format: pick(FORMATS, params.get('format'), 'post'),
@@ -319,6 +330,7 @@ export default function CardsCheck() {
       photo: params.get('photo') === '1',
       title: params.get('title') ?? '',
       accent: accentParam && /^#[0-9a-f]{6}$/i.test(accentParam) ? accentParam : null,
+      headline: clipGraphemes(HEADLINE_SAMPLES[headlineParam] ?? headlineParam, HEADLINE_MAX),
     };
   }, [search]);
   const photoUrl = useMemo(() => (photo ? gradientPhoto(theme) : null), [photo, theme]);
@@ -331,10 +343,12 @@ export default function CardsCheck() {
         {choices('format', FORMATS, format)}
         {choices('theme', THEME_NAMES, theme)}
       </div>
-      <div className="flex flex-wrap gap-6">
-        {CARDS.map((Card, i) => <Card key={i} stats={DATA[scenario]} nameOf={(n) => n} format={format} cover={cover} />)}
-        <PersonalCard stats={DATA[scenario]} nameOf={(n) => n} format={format} cover={cover} />
-      </div>
+      <CardScopeContext.Provider value={{ kind: 'live', headline: headline || undefined }}>
+        <div className="flex flex-wrap gap-6">
+          {CARDS.map((Card, i) => <Card key={i} stats={DATA[scenario]} nameOf={(n) => n} format={format} cover={cover} />)}
+          <PersonalCard stats={DATA[scenario]} nameOf={(n) => n} format={format} cover={cover} />
+        </div>
+      </CardScopeContext.Provider>
     </main>
   );
 }
