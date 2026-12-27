@@ -118,7 +118,7 @@ test.describe('Frontend sprint: landing, SEO, guide, errors, and progress', () =
     }
   });
 
-  test('3. Head SEO tags and FAQPage JSON-LD match the 5 visible FAQ questions and answers', async ({ page }) => {
+  test('3. Head SEO tags and FAQPage JSON-LD match the 6 visible FAQ questions and answers', async ({ page }) => {
     await page.goto('/');
 
     expect(await page.title()).toBe('Chat Wrapped: your WhatsApp group chat, wrapped');
@@ -150,12 +150,12 @@ test.describe('Frontend sprint: landing, SEO, guide, errors, and progress', () =
       mainEntity: Array<{ '@type': string; name: string; acceptedAnswer: { '@type': string; text: string } }>;
     };
     expect(parsed['@type']).toBe('FAQPage');
-    expect(parsed.mainEntity).toHaveLength(5);
+    expect(parsed.mainEntity).toHaveLength(6);
 
     const faqItems = page.locator('[data-faq] details');
-    await expect(faqItems).toHaveCount(5);
+    await expect(faqItems).toHaveCount(6);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const item = faqItems.nth(i);
       const summary = item.locator('summary');
       await summary.click();

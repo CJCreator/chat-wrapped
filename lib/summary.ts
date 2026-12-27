@@ -13,7 +13,7 @@ export function summarize(parsed: ParsedChat): ParseReport {
     }
     messages++;
     members.add(m.sender);
-    if (m.isMediaOmitted) media++;
+    if (m.isMediaOmitted || m.mediaType) media++;
   }
   return {
     messages,

@@ -22,14 +22,15 @@ Drop in a chat export and get a set of cards, each as a PNG sized for a post (10
 
 Pick yourself from the member list to get a personal card, **Your year in the chat**. You can also rename the cover card, add a group photo (it stays on your device) and choose an accent colour, and hide any card from "Share all" or "Download all".
 
-Play the cards as a full-screen story, reorder or hide cards, and edit any card's headline. Your theme, format, name hiding, card order, hidden cards and language are remembered in this browser; your chat never is. After you share or download a card, a short caption with the site address and an Open WhatsApp link appears. An Install app button appears in browsers that allow installing the site, and the export steps sit on the home page. The site is in English and Hindi; the cards stay in English.
+Play the cards as a full-screen story, reorder or hide cards, and edit any card's headline. Your theme, format, name hiding, card order, hidden cards and language are remembered in this browser; your chat never is. After you share or download a card, a short caption with the site address and an Open WhatsApp link appears. On Android the same caption is sent along with the images. An Install app button appears in browsers that allow installing the site, and the export steps sit on the home page. The site is in English and Hindi; the cards stay in English.
 
 You can switch between the latest year and all time, pick a theme (dark, neon, pastel), and hide names (first name, initials, or a full mask that also hides quoted text and top words). Phone numbers are always masked.
 
 ## Privacy
 
-- The file is read and processed in a background worker on your device. Nothing is sent to a server; there is no backend, account, or analytics.
+- The file is read and processed in a background worker on your device. The chat is never sent anywhere, and there is no account or tracking.
 - A security rule (CSP) limits the page to requests to its own address.
+- The page sends one word to that address, `visit` when it opens or `wrap` when cards are made from a real file, to add one to an anonymous total. No names, messages, cookies or IDs go with it, and IP addresses are not stored. The code is [`api/count.ts`](api/count.ts).
 - Your chat is never saved. Closing or reloading the page discards it. This browser keeps only your display settings: theme, format, name hiding, card order, hidden cards and language. Names, edited headlines, the cover title and the cover photo are never kept.
 - After the first visit the site works offline.
 
@@ -84,7 +85,16 @@ Without it, the footer reads "100% on-device" and no preview image is advertised
 
 ### Deploying
 
-The build is a plain static site in `out/`, so any static host works. On Vercel, use build command `npm run build` and output directory `out`. Builds made on Vercel leave out `/cards-check` and `/og-check`, the test pages used by the browser tests and the preview-image script.
+The build is a plain static site in `out/`, so any static host works. On Vercel, keep the Next.js preset and leave the output directory on its default; setting it to `out` makes the build fail. Builds made on Vercel leave out `/cards-check` and `/og-check`, the test pages used by the browser tests and the preview-image script.
+
+### Counting visits and wraps
+
+`api/count.ts` is a small Vercel function that keeps two running totals and the same totals per day (India time). It needs a free Upstash Redis database:
+
+1. In the Vercel project, open **Storage**, create an **Upstash for Redis** database on the free plan, and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. Redeploy, open the site once, then open the database's data browser. The `chat-wrapped` key holds `visits`, `wraps` and one row per day for each.
+
+A visit is one page load, so a reload counts again. The sample chat, preview deployments and anything done offline are not counted. Without the database, or on a host that is not Vercel, the site works the same and counts nothing.
 
 ## Project layout
 
@@ -97,6 +107,7 @@ The build is a plain static site in `out/`, so any static host works. On Vercel,
 | `lib/stats.ts`, `lib/anonymize.ts` | The numbers on the cards, and name hiding |
 | `lib/export.ts` | PNG export, share and zip |
 | `workers/parse.worker.ts` | Background worker that does the parsing |
+| `api/count.ts`, `lib/count.ts` | The anonymous counter |
 | `public/sw.js`, `scripts/build-sw.mjs` | Offline support |
 | `fixtures/`, `e2e/` | Sample exports and browser tests |
 | `docs/` | Design notes, build plans and QA records |

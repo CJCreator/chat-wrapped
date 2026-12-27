@@ -7,7 +7,7 @@ import { CARDS, CARD_TITLES, PERSONAL_CARD_NO, PERSONAL_CARD_TITLE, PersonalCard
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { VerifyNote } from '@/components/VerifyNote';
 import { accentVars } from '@/lib/color';
-import { downloadAll, shareAll, type CardJob } from '@/lib/export';
+import { downloadAll, shareAll, type CardJob, type OnProgress } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { useShareLoop } from '@/lib/shareLoop';
 import { useDeck } from '@/lib/useDeck';
@@ -47,17 +47,23 @@ const identity = (sender: string) => sender;
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
 const bulkButton = `min-h-11 min-w-0 rounded-xl px-4 text-sm font-bold transition disabled:opacity-50 motion-reduce:transition-none ${focusRing}`;
 
-function BulkButtons({ disabled, count, all, onShare, onDownload, className }: {
-  disabled: boolean; count: number; all: boolean; onShare: () => void; onDownload: () => void; className: string;
+type BulkAction = 'share' | 'download';
+interface BulkProgress { action: BulkAction; done: number; total: number }
+
+function BulkButtons({ disabled, count, all, progress, shareReady, onShare, onDownload, className }: {
+  disabled: boolean; count: number; all: boolean; progress: BulkProgress | null; shareReady: boolean;
+  onShare: () => void; onDownload: () => void; className: string;
 }) {
   const { t } = useT();
+  const making = (action: BulkAction) =>
+    progress?.action === action && t('results.making', { n: progress.done + 1, total: progress.total });
   return (
     <div className={className}>
       <button type="button" disabled={disabled || count === 0} onClick={onShare} className={`${bulkButton} bg-green text-bg hover:brightness-110`}>
-        {t(all ? 'results.shareAllCount' : 'results.shareCount', { count })}
+        {making('share') || (shareReady ? t('results.shareNow') : t(all ? 'results.shareAllCount' : 'results.shareCount', { count }))}
       </button>
       <button type="button" disabled={disabled || count === 0} onClick={onDownload} className={`${bulkButton} border border-line text-ink hover:bg-elev`}>
-        {t(all ? 'results.downloadAllCount' : 'results.downloadCount', { count })}
+        {making('download') || t(all ? 'results.downloadAllCount' : 'results.downloadCount', { count })}
       </button>
     </div>
   );
@@ -74,6 +80,8 @@ export function ResultsView({
   const [storyOpen, setStoryOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [bulkStatus, setBulkStatus] = useState('');
+  const [progress, setProgress] = useState<BulkProgress | null>(null);
+  const [readyDeck, setReadyDeck] = useState('');
   const [cover, setCover] = useState<CoverOptions>(EMPTY_COVER);
   const [coverRev, setCoverRev] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -89,6 +97,11 @@ export function ResultsView({
   const personalEntry = deck.entries.find((entry) => entry.n === PERSONAL_CARD_NO);
   const count = deck.included.length;
   const allIncluded = deck.entries.every((entry) => entry.skipped || entry.included);
+  const cacheKey = (n: number) =>
+    `${n}-${options.cardFormat}-${options.cardTheme}-${version}-${coverRev}-${deck.headlines.get(n) ?? ''}`;
+  const deckKey = deck.included.map(cacheKey).join('|');
+  // The cards for exactly this deck are made and only need a fresh tap to share. Any change to the deck undoes that.
+  const shareReady = readyDeck !== '' && readyDeck === deckKey;
 
   const changeCover = (next: CoverOptions) => {
     setCover(next);
@@ -100,7 +113,10 @@ export function ResultsView({
     setBulkStatus(t('results.resetDone'));
   };
 
-  const exportAll = async (action: (cards: CardJob[], zipName: string) => Promise<'shared' | 'downloaded' | 'cancelled'>) => {
+  const exportAll = async (
+    action: BulkAction,
+    run: (cards: CardJob[], zipName: string, onProgress: OnProgress) => ReturnType<typeof shareAll>,
+  ) => {
     if (locked) return;
     const jobs: CardJob[] = [];
     for (const n of deck.included) {
@@ -109,28 +125,32 @@ export function ResultsView({
       jobs.push({
         el,
         filename: `wrapped-${n}-${options.cardFormat}.png`,
-        cacheKey: `${n}-${options.cardFormat}-${options.cardTheme}-${version}-${coverRev}-${deck.headlines.get(n) ?? ''}`,
+        cacheKey: cacheKey(n),
       });
     }
     if (jobs.length === 0) return;
     setExporting(true);
     setBulkStatus('');
     try {
-      const outcome = await action(jobs, `chat-wrapped-${options.cardFormat}.zip`);
-      if (outcome !== 'cancelled') {
+      const outcome = await run(jobs, `chat-wrapped-${options.cardFormat}.zip`, (done, total) => setProgress({ action, done, total }));
+      if (outcome === 'ready') {
+        setReadyDeck(deckKey);
+      } else if (outcome !== 'cancelled') {
+        setReadyDeck('');
         setBulkStatus(t(outcome === 'shared' ? 'results.shared' : 'results.saved'));
         loop.notify(outcome);
       }
     } catch {
       setBulkStatus(t('results.exportFailed'));
     } finally {
+      setProgress(null);
       setExporting(false);
     }
   };
 
-  const handleShare = () => exportAll(shareAll);
-  const handleDownload = () => exportAll(downloadAll);
-  const statusLine = count === 0 ? t('results.pickOne') : bulkStatus;
+  const handleShare = () => exportAll('share', (cards, zipName, onProgress) => shareAll(cards, zipName, onProgress, shareReady));
+  const handleDownload = () => exportAll('download', downloadAll);
+  const statusLine = count === 0 ? t('results.pickOne') : shareReady && !exporting ? t('results.shareReady') : bulkStatus;
 
   const blockProps = (n: number, cardTitle: string) => {
     const entry = deck.entries.find((e) => e.n === n);
@@ -192,6 +212,8 @@ export function ResultsView({
             disabled={locked}
             count={count}
             all={allIncluded}
+            progress={progress}
+            shareReady={shareReady}
             onShare={handleShare}
             onDownload={handleDownload}
             className="flex gap-3 lg:ml-auto"
@@ -325,6 +347,8 @@ export function ResultsView({
           disabled={locked}
           count={count}
           all={allIncluded}
+          progress={progress}
+          shareReady={shareReady}
           onShare={handleShare}
           onDownload={handleDownload}
           className="grid grid-cols-2 gap-3 [&>button]:min-h-12"

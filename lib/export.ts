@@ -2,6 +2,8 @@ import { getFontEmbedCSS, toBlob } from 'html-to-image';
 import JSZip from 'jszip';
 import { CACHE_LIMIT, cardCache as cache, clearCardCache } from './cardCache';
 import { CARD_W, POST_H, STORY_H } from './format';
+import { settingsStore } from './settings';
+import { buildCaption } from './shareLoop';
 import type { ShareResult } from '../types/chat';
 
 const PIXEL_RATIO = 1080 / CARD_W; // 2.7 → 1080×1350 (post) or 1080×1920 (story)
@@ -76,16 +78,18 @@ function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
+/** Android only: on iPhone, WhatsApp drops the images when text comes with them. The share toast covers the rest. */
+const shareText = () => (/Android/i.test(navigator.userAgent) ? { text: buildCaption(settingsStore.get().lang) } : {});
 
-/** Share files if the browser can; 'cancelled' when the person closes the sheet; null when we should download instead. */
-async function tryShare(files: File[]): Promise<'shared' | 'cancelled' | null> {
+/** 'cancelled' when the person closes the sheet, 'refused' when the browser wants a fresher tap, null when it cannot share files. */
+async function tryShare(files: File[]): Promise<'shared' | 'cancelled' | 'refused' | null> {
   if (!navigator.canShare?.({ files })) return null;
   try {
-    await navigator.share({ files, title: 'My WhatsApp Chat Wrapped' });
+    await navigator.share({ files, title: 'Chat Wrapped', ...shareText() });
     return 'shared';
   } catch (e) {
-    return isAbort(e) ? 'cancelled' : null;
+    const name = e instanceof Error ? e.name : '';
+    return name === 'AbortError' ? 'cancelled' : name === 'NotAllowedError' ? 'refused' : null;
   }
 }
 
@@ -99,17 +103,20 @@ export async function download(el: HTMLElement, filename: string, cacheKey?: str
 export async function shareOrDownload(el: HTMLElement, filename: string, cacheKey?: string): Promise<ShareResult> {
   const blob = await renderCard(el, cacheKey);
   const shared = await tryShare([new File([blob], filename, { type: 'image/png' })]);
-  if (shared) return shared;
+  if (shared === 'shared' || shared === 'cancelled') return shared;
   saveBlob(blob, filename);
   return 'downloaded';
 }
 
+export type OnProgress = (done: number, total: number) => void;
+
 /** Render every card in the list. The list is taken once, so a changed screen cannot mix formats in one export. */
-async function renderAll(cards: CardJob[]): Promise<{ name: string; blob: Blob }[]> {
+async function renderAll(cards: CardJob[], onProgress?: OnProgress): Promise<{ name: string; blob: Blob }[]> {
   const format = cards[0]?.el.dataset.format;
   const out: { name: string; blob: Blob }[] = [];
   for (const { el, filename, cacheKey } of cards) {
     if (!el.isConnected || el.dataset.format !== format) throw new Error('cards-changed');
+    onProgress?.(out.length, cards.length);
     out.push({ name: filename, blob: await renderCard(el, cacheKey) });
   }
   return out;
@@ -121,16 +128,21 @@ async function saveZip(files: { name: string; blob: Blob }[], zipName: string) {
   saveBlob(await zip.generateAsync({ type: 'blob' }), zipName);
 }
 
-export async function downloadAll(cards: CardJob[], zipName: string): Promise<'downloaded'> {
-  await saveZip(await renderAll(cards), zipName);
+export async function downloadAll(cards: CardJob[], zipName: string, onProgress?: OnProgress): Promise<'downloaded'> {
+  await saveZip(await renderAll(cards, onProgress), zipName);
   return 'downloaded';
 }
 
-/** Share all cards as images; falls back to one zip download when the browser cannot share that many files. */
-export async function shareAll(cards: CardJob[], zipName: string): Promise<ShareResult> {
-  const rendered = await renderAll(cards);
+/**
+ * Share all cards as images; falls back to one zip download when the browser cannot share that many files.
+ * Browsers open the share sheet only within a few seconds of a tap, and a slow phone needs longer than that to make
+ * the cards. Then the answer is 'ready': the cards are cached, so sharing on a second tap is instant.
+ */
+export async function shareAll(cards: CardJob[], zipName: string, onProgress?: OnProgress, secondTap = false): Promise<ShareResult | 'ready'> {
+  const rendered = await renderAll(cards, onProgress);
   const shared = await tryShare(rendered.map(({ name, blob }) => new File([blob], name, { type: 'image/png' })));
-  if (shared) return shared;
+  if (shared === 'shared' || shared === 'cancelled') return shared;
+  if (shared === 'refused' && !secondTap) return 'ready';
   await saveZip(rendered, zipName);
   return 'downloaded';
 }

@@ -6,7 +6,10 @@ import { CardSkeleton } from '@/components/CardSkeleton';
 import { ErrorHelp } from '@/components/ErrorHelp';
 import { ExportGuide } from '@/components/landing/ExportGuide';
 import { LandingHero, ProgressCard } from '@/components/landing';
+import { count } from '@/lib/count';
+import { useT } from '@/lib/i18n/I18nProvider';
 import { updateSettings, useSettings } from '@/lib/settings';
+import { useBackButton } from '@/lib/useBackButton';
 import { useWrapped } from '@/lib/useWrapped';
 import type { AnonymizeMode, DateRange } from '@/lib/types';
 import type { WrapOptions } from '@/types/chat';
@@ -25,6 +28,7 @@ const ResultsView = dynamic(loadResultsView, {
 export default function Page() {
   const wrapped = useWrapped();
   const settings = useSettings();
+  const { t } = useT();
   const [dateRange, setDateRange] = useState<DateRange>('latest-year');
   const sentMode = useRef<AnonymizeMode | null>(null);
   const { loadFile, loadSample, setAnonymize, setRange, status } = wrapped;
@@ -33,6 +37,8 @@ export default function Page() {
     () => ({ dateRange, anonymizeMode: settings.hideNames, cardTheme: settings.theme, cardFormat: settings.format }),
     [dateRange, settings.hideNames, settings.theme, settings.format],
   );
+
+  useEffect(() => count('visit'), []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -48,6 +54,12 @@ export default function Page() {
       setAnonymize(settings.hideNames);
     }
   }, [settings.hideNames, status, setAnonymize]);
+
+  // Only cards made from a real file (they come with a report) are worth asking about; the sample is one tap away.
+  useBackButton(status !== 'idle', () => {
+    const wouldLoseCards = status === 'ready' && wrapped.report !== null;
+    if (!wouldLoseCards || window.confirm(t('results.leaveConfirm'))) wrapped.reset();
+  });
 
   const startFile = (file: File) => {
     sentMode.current = options.anonymizeMode;

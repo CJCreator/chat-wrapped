@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 test.describe('Privacy, security, and offline guarantees', () => {
-  test('4. Zero network requests during 100,001-line parse and completes within 15s', async ({ page, baseURL }) => {
+  test('4. Only the one-word counter is sent during 100,001-line parse and completes within 15s', async ({ page, baseURL }) => {
     const tmpFile = path.join(os.tmpdir(), `chat-wrapped-big-${Date.now()}.txt`);
     execFileSync('node', [path.resolve(process.cwd(), 'scripts/make-big-chat.mjs'), tmpFile, '100001']);
 
@@ -17,7 +17,7 @@ test.describe('Privacy, security, and offline guarantees', () => {
       const expectedOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin;
       const unexpectedRequests: string[] = [];
 
-      const onRequest = (req: { url: () => string; method: () => string }) => {
+      const onRequest = (req: { url: () => string; method: () => string; postData: () => string | null }) => {
         const url = new URL(req.url());
         const isSameOriginStatic =
           req.method() === 'GET' &&
@@ -26,7 +26,7 @@ test.describe('Privacy, security, and offline guarantees', () => {
             url.pathname === '/sw.js' ||
             url.pathname === '/manifest.webmanifest');
         if (!isSameOriginStatic) {
-          unexpectedRequests.push(`${req.method()} ${req.url()}`);
+          unexpectedRequests.push(`${req.method()} ${req.url()} ${req.postData()}`);
         }
       };
 
@@ -38,7 +38,8 @@ test.describe('Privacy, security, and offline guarantees', () => {
       page.off('request', onRequest);
 
       console.log(`[QA] 100,001-line parse time: ${elapsedMs} ms`);
-      expect(unexpectedRequests).toEqual([]);
+      // One word to the counter is all that may leave, however much is changed afterwards.
+      expect(unexpectedRequests).toEqual([`POST ${expectedOrigin}/api/count wrap`]);
       expect(elapsedMs).toBeLessThanOrEqual(15_000);
     } finally {
       rmSync(tmpFile, { force: true });

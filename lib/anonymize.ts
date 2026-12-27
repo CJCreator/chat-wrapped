@@ -1,4 +1,4 @@
-import { englishStopwords, hinglishStopwords, nameHonorifics } from "./stopwords";
+import { englishStopwords, hinglishStopwords, nameHonorifics, nameTitles } from "./stopwords";
 import type { AnonymizeMode, ChatStatsView } from "./types";
 
 const WORD_CHARS = "\\p{L}\\p{M}\\p{Nd}";
@@ -26,11 +26,17 @@ function isPhoneName(name: string): boolean {
   return PHONE_NAME.test(core) && digitCount(core) >= 7;
 }
 
+const isTitle = (word: string) => nameTitles.has(word.toLowerCase().replace(/\.$/, ""));
+
+/** WhatsApp writes unsaved contacts as "~ Ravi". The mark is not part of the name, so no mode shows it. */
+const bareName = (name: string) => name.replace(NAME_PADDING, "") || name;
+
 function baseName(name: string, mode: AnonymizeMode): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (mode === "first") return words[0] ?? name;
-  if (mode === "initials") return words.map((w) => firstChar(w).toUpperCase()).join("") || name;
-  return name;
+  const bare = bareName(name);
+  const words = bare.split(/\s+/);
+  if (mode === "first") return words.find((w) => letterCount(w) > 0 && !isTitle(w)) ?? bare;
+  if (mode === "initials") return words.map((w) => firstChar(w).toUpperCase()).join("") || bare;
+  return bare;
 }
 
 /** Old name -> new name. Every old name gets a distinct new name. */
@@ -96,7 +102,7 @@ function nameTokens(senders: string[], map: Map<string, string>): Map<string, st
     owners.set(token, entry);
   };
   for (const sender of senders) {
-    const full = sender.trim();
+    const full = bareName(sender).trim();
     if (!full || isPhoneName(sender)) continue;
     add(full.toLowerCase(), sender, "full");
     for (const word of full.match(NAME_WORD) ?? []) {
@@ -105,7 +111,8 @@ function nameTokens(senders: string[], map: Map<string, string>): Map<string, st
         letterCount(word) >= 3 &&
         !englishStopwords.has(lower) &&
         !hinglishStopwords.has(lower) &&
-        !nameHonorifics.has(lower)
+        !nameHonorifics.has(lower) &&
+        !nameTitles.has(lower)
       ) {
         add(lower, sender, "part");
       }

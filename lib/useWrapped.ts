@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WrapOptions } from '@/types/chat';
 import { applyAnonymization } from './anonymize';
+import { count as addToTotal } from './count';
 import { ERROR_COPY, type ChatFileErrorCode } from './errors';
 import { clearCardCache } from './cardCache';
 import { sampleStats, samplePersonal } from './sample';
@@ -26,6 +27,7 @@ export function useWrapped() {
   const [version, setVersion] = useState(0);
   const workerRef = useRef<Worker | null>(null);
   const fromSample = useRef(false);
+  const newFile = useRef(false);
   const sampleMode = useRef<AnonymizeMode>('off');
   const samplePerson = useRef<number | null>(null);
   const requestId = useRef(0);
@@ -53,6 +55,9 @@ export function useWrapped() {
         setCount(out.count);
         setPhase(out.phase);
       } else if (out.type === 'done') {
+        // Changing the range, names or person also ends in 'done'; only a freshly read file is a new wrap.
+        if (newFile.current) addToTotal('wrap');
+        newFile.current = false;
         showStats(out.stats);
         setReport(out.report);
         setCount(out.messages);
@@ -85,6 +90,7 @@ export function useWrapped() {
 
   const loadFile = useCallback((file: File, options: WrapOptions) => {
     fromSample.current = false;
+    newFile.current = true;
     clearCardCache();
     clearPerson();
     setReport(null);

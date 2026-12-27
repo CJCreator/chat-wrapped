@@ -16,7 +16,7 @@ Revision 2, 21 Dec 2026. Supersedes revision 1. Launch window opens 26 Dec.
 | D-4 | Anonymizing happens **in the data** via `applyAnonymization(stats, mode)`, which also masks names inside the quoted message on card 6. `nameOf` becomes identity for cards. | Brief locks this function; the privacy gap on card 6 closes. |
 | D-5 | Worker receives the **File**, not text. Parse + stats + title happen inside the worker. | Raw chat never sits in page memory. |
 | D-6 | Phone numbers always masked. | Privacy. |
-| D-7 | Visit counter: **not built in v1**. Revisit after launch. | Needs a backend; conflicts with "no backend" until decided. |
+| D-7 | Visit and wrap counter: **built after launch, totals only** (27 Dec). One Vercel function, `api/count.ts`; the page sends one word and no chat data. | Needed to measure the success target. Owner approved the change to "no analytics". |
 | D-8 | Brand: keep name, footer line "Not affiliated with WhatsApp". | Trademark risk, low cost. |
 | D-9 | **No git yet.** One shared folder, strict file ownership, no commits. Only the gate (section 5) runs build and type-check. | Committing and worktrees need your yes. |
 | D-10 | Models: Sonnet for build, Haiku for fixtures/lists/data, **Antigravity `gemini-4-hydrogen` for tests and final QA**. Fable is dropped (you named three models). | Your routing. |

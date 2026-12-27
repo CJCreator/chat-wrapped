@@ -283,6 +283,16 @@ describe('placeholders and system lines', () => {
     expect(msgs[15].isSystemMessage).toBe(false);
   });
 
+  it('treats iPhone call lines and admin deletes as system lines, but not typed text', async () => {
+    const system = [
+      'Missed voice call, Tap to call back', 'Missed group video call, Tap to call back', 'Voice call, 5 min', 'Video call, 1 hr 12 min',
+      'Voice call, No answer', 'This message was deleted by admin Ravi.',
+    ];
+    const typed = ['voice call, please', 'Video call at 5', 'Missed your call'];
+    const msgs = await parseChat([...system, ...typed].map((m, i) => `[25/12/23, 18:0${i}:00] Asha: \u200e${m}`).join('\n'));
+    expect(msgs.filter((m) => m.isSystemMessage).map((m) => m.content)).toEqual(system);
+  });
+
   it('strips the edited suffix, with or without the hidden mark', async () => {
     const msgs = await parseChat(
       ['25/12/23, 18:05 - Asha: fixed typo <This message was edited>', '25/12/23, 18:06 - Asha: again ‎<This message was edited>'].join('\n'),
@@ -363,6 +373,29 @@ describe('media types', () => {
     const text = words.map((w, i) => `25/12/23, 18:0${i} - Asha: ${w} omitted`).join('\n');
     const msgs = await parseChat(text);
     expect(msgs.map((m) => m.mediaType)).toEqual(['photo', 'photo', 'video', 'video', 'sticker', 'voice', 'doc', null]);
+  });
+
+  it('keeps the caption of a photo or file and drops the marker, on both phones', async () => {
+    const android = [
+      '15/03/24, 09:12 - Asha: IMG-20240315-WA0001.jpg (file attached)', 'Look at this sunset',
+      '15/03/24, 09:13 - Ravi: <Media omitted>', 'two', 'lines',
+      '15/03/24, 09:14 - Ravi: Report final.pdf (file attached)', 'please read',
+    ].join('\n');
+    const ios = [
+      '[15/03/24, 09:12:00] Asha: Look at this sunset \u200e<attached: 00000012-PHOTO-2024-03-15-09-12-00.jpg>',
+      '[15/03/24, 09:13:00] Ravi: Goa: day one \u200evideo omitted',
+    ].join('\n');
+    const seen = async (text: string) => (await parseChat(text)).map((m) => [m.sender, m.content, m.mediaType, m.isMediaOmitted]);
+    expect(await seen(android)).toEqual([
+      ['Asha', 'Look at this sunset', 'photo', false], ['Ravi', 'two\nlines', 'other', false], ['Ravi', 'please read', 'doc', false],
+    ]);
+    expect(await seen(ios)).toEqual([['Asha', 'Look at this sunset', 'photo', false], ['Ravi', 'Goa: day one', 'video', false]]);
+  });
+
+  it('does not read a repeated iPhone caption as part of the name', async () => {
+    const line = (i: number) => `[15/03/24, 09:1${i}:00] Ravi: Look at this sunset \u200e<attached: 0000001${i}-PHOTO-2024-03-15-09-1${i}-00.jpg>`;
+    const msgs = await parseChat([0, 1, 2].map(line).join('\n'));
+    expect(new Set(msgs.map((m) => m.sender))).toEqual(new Set(['Ravi']));
   });
 
   it('gives plain text no media type', async () => {

@@ -132,6 +132,19 @@ describe("applyAnonymization", () => {
     expect(Object.keys(initials.messagesBySender).sort()).toEqual(["Member 1", "P", "RK"]);
   });
 
+  it("never shows the ~ of an unsaved contact, and keeps those people distinct", () => {
+    const stats = { ...makeStats(), messagesBySender: { "~\u202fRavi Kumar": 5, "~\u202fPriya": 4, "Ravi Kumar": 3 } };
+    const names = (mode: "off" | "first" | "initials") => Object.keys(applyAnonymization(stats, mode).messagesBySender);
+    expect(names("off")).toEqual(["Ravi Kumar", "Priya", "Ravi Kumar 2"]);
+    expect(names("first")).toEqual(["Ravi", "Priya", "Ravi 2"]);
+    expect(names("initials")).toEqual(["RK", "P", "RK 2"]);
+  });
+
+  it("skips titles in first mode unless nothing else is left", () => {
+    const stats = { ...makeStats(), messagesBySender: { "Dr. Ramesh Iyer": 5, "Mrs Rao": 4, "~ Prof. Sen": 3, Dr: 2, "🔥🔥": 1 } };
+    expect(Object.keys(applyAnonymization(stats, "first").messagesBySender)).toEqual(["Ramesh", "Rao", "Sen", "Dr", "🔥🔥"]);
+  });
+
   it("keeps names unique when two senders would collapse into one", () => {
     const stats = makeStats();
     stats.messagesBySender = { "Ravi Kumar": 5, "Ravi Shah": 3 };

@@ -55,8 +55,10 @@ function isSystemText(rest: string): boolean {
   return SYSTEM.test(rest);
 }
 
-const DELETED = /^(?:This message was deleted|You deleted this message|यह मैसेज हटा दिया गया|आपने यह मैसेज हटा दिया)[.।]?$/i;
-const MISSED_CALL = /^Missed (?:group )?(?:voice|video) call$/i;
+const DELETED = /^(?:This message was deleted(?: by admin [^\n]{1,80}?)?|You deleted this message|यह मैसेज हटा दिया गया|आपने यह मैसेज हटा दिया)[.।]?$/i;
+/** What WhatsApp writes after "Voice call, ". Listed in full so a typed "voice call, please" stays a message. */
+const CALL_RESULT = String.raw`(?:tap to call back|no answer|not answered|declined|\d+ joined|\d+\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?:\s+\d+\s*(?:minutes?|mins?|m|seconds?|secs?|s))*)`;
+const CALL = new RegExp(String.raw`^(?:Missed (?:group )?(?:voice|video) call|(?:Missed )?(?:group )?(?:voice|video) call(?:[,.] ${CALL_RESULT})+)$`, 'i');
 const EDITED_SUFFIX = /\s*<This message was edited>$/;
 const OMITTED = /^(?:<media omitted>|(?:image|photo|sticker|video|audio|gif|document|contact card|voice call|video call)(?:\s\S+)? omitted)$/i;
 const ANGLE_PLACEHOLDER = /^<[^<>\n]{1,60}>$/;
@@ -66,6 +68,9 @@ const DOCUMENT_OMITTED = /(?:^|\s)document omitted$/i;
 const FILE_ATTACHED = /^([\s\S]*) \(file attached\)$/;
 const IOS_ATTACHED = /^<attached: ([\s\S]*)>$/;
 const IOS_OMITTED = /^(image|photo|video|gif|sticker|audio)(?:\s\S+)? omitted$/i;
+/** Android puts the caption on the lines after the marker, iOS on the same line before it. */
+const MARKER_THEN_CAPTION = /^(<[^<>\n]{1,60}>|[^\n]+\.[a-z0-9]{2,5} \(file attached\))\n([\s\S]*\S)$/i;
+const CAPTION_THEN_MARKER = /^([\s\S]*\S)\s+(<attached: [^<>\n]+>|(?:image|photo|video|gif|sticker|audio) omitted)$/i;
 const ANDROID_FILE_PREFIX = /^(IMG|VID|STK|PTT|AUD|DOC)-/i;
 const IOS_FILE_TAG = /-(PHOTO|VIDEO|GIF|STICKER|AUDIO)-/i;
 const PREFIX_TYPE: Record<string, MediaType> = { IMG: 'photo', VID: 'video', STK: 'sticker', PTT: 'voice', AUD: 'voice', DOC: 'doc' };
@@ -251,6 +256,16 @@ function mediaTypeOf(content: string): MediaType | null {
   return /^<media omitted>$/i.test(content) || ANGLE_PLACEHOLDER.test(content) ? 'other' : null;
 }
 
+/** A photo or file sent with a caption: its media type and the caption alone. Null for everything else. */
+function splitCaption(content: string): { type: MediaType; caption: string } | null {
+  const before = content.includes('\n') ? MARKER_THEN_CAPTION.exec(content) : null;
+  const after = !before && /(?:>|omitted)$/i.test(content) ? CAPTION_THEN_MARKER.exec(content) : null;
+  if (!before && !after) return null;
+  const [marker, caption] = before ? [before[1], before[2]] : [after![2], after![1]];
+  const type = mediaTypeOf(marker);
+  return type && { type, caption };
+}
+
 /** The raw line after its first `visibleCount` characters, not counting hidden ones. */
 function rawAfter(raw: string, visibleCount: number): string {
   let skip = 0;
@@ -309,6 +324,8 @@ function sniff(text: string, report: (pct: number, count: number) => void): Snif
   return { firstOver12, secondOver12, hasDayMonthDates, headers, prefixCounts };
 }
 
+const UNCLOSED_TAG = /<[^<>]*$/;
+
 interface Classified {
   sender: string;
   text: string;
@@ -330,8 +347,8 @@ function classify(rest: string, lrmAfterColon: boolean, prefixCounts: Map<string
   const base = prefixCounts.get(sender) ?? 1;
   for (let i = candidates.length - 1; i > 0; i--) {
     const n = prefixCounts.get(candidates[i]) ?? 0;
-    // "Ravi: <attached" repeats for anyone who sends mostly attachments; it is a message, not a longer name.
-    if (candidates[i].charCodeAt(candidates[0].length + 2) === 60) continue;
+    // "Ravi: <attached" and "Ravi: nice pic <attached" can repeat, but they are messages, not longer names.
+    if (UNCLOSED_TAG.test(candidates[i])) continue;
     if (n >= 2 && n >= 0.8 * base) {
       sender = candidates[i];
       break;
@@ -342,9 +359,11 @@ function classify(rest: string, lrmAfterColon: boolean, prefixCounts: Map<string
 
 function toMessage(p: Pending, ts: Date): ChatMessage {
   const trimmed = p.text.trimEnd();
-  const content = trimmed.endsWith('>') ? trimmed.replace(EDITED_SUFFIX, '').trimEnd() : trimmed;
-  const isSystemMessage = !p.sender || MISSED_CALL.test(content) || DELETED.test(content);
-  const isMediaOmitted = !isSystemMessage && isPlaceholder(content);
+  const full = trimmed.endsWith('>') ? trimmed.replace(EDITED_SUFFIX, '').trimEnd() : trimmed;
+  const isSystemMessage = !p.sender || CALL.test(full) || DELETED.test(full);
+  const isMediaOmitted = !isSystemMessage && isPlaceholder(full);
+  const captioned = isSystemMessage || isMediaOmitted ? null : splitCaption(full);
+  const content = captioned ? captioned.caption : full;
   return {
     id: '',
     timestamp: ts,
@@ -353,7 +372,7 @@ function toMessage(p: Pending, ts: Date): ChatMessage {
     isSystemMessage,
     isMediaOmitted,
     containsLink: LINK.test(content),
-    mediaType: isMediaOmitted ? mediaTypeOf(content) : null,
+    mediaType: captioned ? captioned.type : isMediaOmitted ? mediaTypeOf(content) : null,
     mentions: isSystemMessage || !p.mentions ? NO_MENTIONS : p.mentions,
   };
 }

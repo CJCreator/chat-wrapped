@@ -1,7 +1,7 @@
 export const faq = {
   title: 'Questions',
   q1: 'Is it safe?',
-  a1: "Yes. Your chat is read by your own browser, on your device. This site is a plain static page with no server that receives files, no account and no analytics. The page is only allowed to talk to its own address. Your chat is never saved: close or reload the page and it's gone. This browser remembers only your display settings (theme, format, name hiding, card order, hidden cards and language).",
+  a1: "Yes. Your chat is read by your own browser, on your device. No server receives your file, and there's no account and no tracking. The page is only allowed to talk to its own address, and all it sends there is one word, 'visit' or 'wrap', so we can count totals: how often the page is opened and how many wraps are made. No names, no messages, no cookies, no ID. Your chat is never saved: close or reload the page and it's gone. This browser remembers only your display settings (theme, format, name hiding, card order, hidden cards and language).",
   q2: 'What does it read?',
   a2: 'Only the one file you pick. From it we read names, times and message text, because that\'s what the cards count: who sends the most, busy hours, top emojis and words, reply speed, and the longest message (which appears on the Hall of fame card). Photos and videos aren\'t in a Without media export, and from a .zip we open only the chat text inside. Turn on Hide names to show first names, initials or "Member 1" instead of names before you share.',
   q3: 'Does it work offline?',
@@ -10,4 +10,6 @@ export const faq = {
   a4: 'Without media. It makes a small .txt file (or a .zip with the .txt inside) that has everything the cards need. Include media adds every photo and video, makes the file huge, and only adds a photos-versus-stickers breakdown to one card.',
   q5: 'Why does it say {max} messages max?',
   a5: "Phones have limited memory, and a browser closes a tab that uses too much. {max} messages keeps things fast on a mid-range phone. If your chat is longer, we use the latest {max} and say so on the results screen. WhatsApp's own export usually stops near 40,000 messages without media, so most chats fit easily.",
+  q6: "Why won't WhatsApp let me export this chat?",
+  a6: "The chat probably has Advanced chat privacy turned on. It's a WhatsApp setting that stops everyone in the chat from exporting it. Check with the group first, then tap the chat's name, open Advanced chat privacy and turn it off. In some groups only an admin can change it. You can turn it back on after the export.",
 } as const;

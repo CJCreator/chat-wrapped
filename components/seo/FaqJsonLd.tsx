@@ -10,6 +10,7 @@ const PAIRS = [
   [en.faq.q3, en.faq.a3],
   [en.faq.q4, en.faq.a4],
   [en.faq.q5, en.faq.a5],
+  [en.faq.q6, en.faq.a6],
 ] as const;
 
 export function FaqJsonLd() {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { renderCard } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
+import { useBackButton } from '@/lib/useBackButton';
 
 interface CardZoomProps {
   n: number;
@@ -21,6 +22,7 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
   const [failed, setFailed] = useState(false);
   const { t } = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
+  useBackButton(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;

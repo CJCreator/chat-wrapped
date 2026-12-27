@@ -18,5 +18,5 @@ export const guide = {
   androidStep2Title: 'Tap More, then Export chat',
   androidStep2Hint: "It's near the bottom of the menu.",
   androidStep3Title: 'Choose **Without media**',
-  androidStep3Hint: "It keeps the file small. Share it to Chat Wrapped if you've installed the app, or save it and choose it here.",
+  androidStep3Hint: "It keeps the file small. When the share menu opens, save it to Drive or Files, then choose it here.",
 } as const;

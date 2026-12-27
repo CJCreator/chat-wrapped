@@ -6,6 +6,8 @@ const LAUGH_FIRST = new Set(['h', 'a', 'l', 'r']);
 const LAUGH_EMOJI = /[😂🤣😭💀]/gu;
 const LINK = /(?:https?:\/\/|www\.)\S+/gi;
 const ASCII_WORDS = /[a-z]+/g;
+// "don't", "didn’t", "won't": filler, and splitting at the apostrophe would leave "don" and "didn" behind.
+const NEGATIONS = /[a-z]+n['’]t(?![a-z])/g;
 const ANY_WORDS = /[\p{L}\p{M}]+/gu;
 // True when a message has a non-ASCII character that could be part of a word (accents, Devanagari, CJK and so on).
 // Emoji, arrows and other symbols do not count, so emoji messages still take the fast ASCII path.
@@ -33,6 +35,7 @@ function isLaughToken(token: string): boolean {
 function wordsOf(content: string): RegExpMatchArray | null {
   let text = content.toLowerCase();
   if (text.includes('http') || text.includes('www.')) text = text.replace(LINK, ' ');
+  if (text.includes("n't") || text.includes('n’t')) text = text.replace(NEGATIONS, ' ');
   return text.match(NON_ASCII_LETTER.test(text) ? ANY_WORDS : ASCII_WORDS);
 }
 
