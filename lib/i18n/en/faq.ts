@@ -10,4 +10,6 @@ export const faq = {
   a4: 'Without media. It makes a small .txt file (or a .zip with the .txt inside) that has everything the cards need. Include media adds every photo and video, makes the file huge, and only adds a photos-versus-stickers breakdown to one card.',
   q5: 'Why does it say {max} messages max?',
   a5: "Phones have limited memory, and a browser closes a tab that uses too much. {max} messages keeps things fast on a mid-range phone. If your chat is longer, we use the latest {max} and say so on the results screen. WhatsApp's own export usually stops near 40,000 messages without media, so most chats fit easily.",
+  q6: "Why won't WhatsApp let me export this chat?",
+  a6: "The chat probably has Advanced chat privacy turned on. It's a WhatsApp setting that stops everyone in the chat from exporting it. Check with the group first, then tap the chat's name, open Advanced chat privacy and turn it off. In some groups only an admin can change it. You can turn it back on after the export.",
 } as const;

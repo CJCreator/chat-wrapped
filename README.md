@@ -22,7 +22,7 @@ Drop in a chat export and get a set of cards, each as a PNG sized for a post (10
 
 Pick yourself from the member list to get a personal card, **Your year in the chat**. You can also rename the cover card, add a group photo (it stays on your device) and choose an accent colour, and hide any card from "Share all" or "Download all".
 
-Play the cards as a full-screen story, reorder or hide cards, and edit any card's headline. Your theme, format, name hiding, card order, hidden cards and language are remembered in this browser; your chat never is. After you share or download a card, a short caption with the site address and an Open WhatsApp link appears. An Install app button appears in browsers that allow installing the site, and the export steps sit on the home page. The site is in English and Hindi; the cards stay in English.
+Play the cards as a full-screen story, reorder or hide cards, and edit any card's headline. Your theme, format, name hiding, card order, hidden cards and language are remembered in this browser; your chat never is. After you share or download a card, a short caption with the site address and an Open WhatsApp link appears. On Android the same caption is sent along with the images. An Install app button appears in browsers that allow installing the site, and the export steps sit on the home page. The site is in English and Hindi; the cards stay in English.
 
 You can switch between the latest year and all time, pick a theme (dark, neon, pastel), and hide names (first name, initials, or a full mask that also hides quoted text and top words). Phone numbers are always masked.
 

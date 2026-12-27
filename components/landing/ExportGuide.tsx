@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Info } from 'lucide-react';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { MAX_MESSAGES } from '@/lib/limits';
@@ -10,6 +10,9 @@ type Platform = 'ios' | 'android';
 
 const PLATFORMS: readonly Platform[] = ['ios', 'android'];
 const STEPS = [1, 2, 3] as const;
+
+const subscribe = () => () => {};
+const thisPhone = (): Platform => (/Android/i.test(navigator.userAgent) ? 'android' : 'ios');
 
 function Emphasis({ text }: { text: string }) {
   return (
@@ -22,7 +25,9 @@ function Emphasis({ text }: { text: string }) {
 export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: string; headingLevel?: 2 | 3 }) {
   const { t } = useT();
   const uid = useId();
-  const [tab, setTab] = useState<Platform>('ios');
+  const detected = useSyncExternalStore(subscribe, thisPhone, (): Platform => 'ios');
+  const [picked, setTab] = useState<Platform | null>(null);
+  const tab = picked ?? detected;
   const tabRefs = useRef<Record<Platform, HTMLButtonElement | null>>({ ios: null, android: null });
   const Heading = `h${headingLevel}` as const;
   const tabId = (p: Platform) => `${uid}-tab-${p}`;

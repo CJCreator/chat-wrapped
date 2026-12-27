@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { WrapOptions } from '@/types/chat';
 import { useT } from '@/lib/i18n/I18nProvider';
+import { useBackButton } from '@/lib/useBackButton';
 import { Controls } from './Controls';
 
 interface CustomizeSheetProps {
@@ -23,6 +24,7 @@ export function CustomizeSheet({ open, options, disabled, onChange, onReset, onC
   const dialogRef = useRef<HTMLDialogElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
   const [resetDone, setResetDone] = useState(false);
+  useBackButton(open, onClose);
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;

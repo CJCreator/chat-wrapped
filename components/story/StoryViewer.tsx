@@ -6,6 +6,7 @@ import { cardComponent, cardTitle } from '@/components/cards';
 import { CardScopeContext } from '@/components/cards/scope';
 import { shareOrDownload } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
+import { useBackButton } from '@/lib/useBackButton';
 import {
   HOLD_MS, STORY_CARD_MS, fitScale, initialStory, isPaused, segmentFill, storyStep, tapAction,
   type StoryAction, type StoryState,
@@ -53,6 +54,7 @@ export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headline
   const fillRef = useRef<HTMLSpanElement>(null);
   const animationRef = useRef<Animation | null>(null);
   const opener = useRef<Element | null>(null);
+  useBackButton(true, onClose);
   const onCloseRef = useRef(onClose);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;

@@ -20,5 +20,5 @@ export const guide: HiComplete['guide'] = {
   androidStep2Title: 'More, फिर Export chat पर टैप करें',
   androidStep2Hint: 'यह मेन्यू में नीचे की तरफ़ मिलेगा।',
   androidStep3Title: 'चुनें **Without media**',
-  androidStep3Hint: 'Without media यानी बिना मीडिया। इससे फ़ाइल छोटी रहती है। ऐप इंस्टॉल किया है तो इसे सीधे Chat Wrapped में शेयर करें, वरना सेव करके यहाँ चुनें।',
+  androidStep3Hint: 'Without media यानी बिना मीडिया। इससे फ़ाइल छोटी रहती है। शेयर मेन्यू खुलने पर इसे Drive या Files में सेव करें, फिर यहाँ चुनें।',
 };
