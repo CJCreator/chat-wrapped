@@ -60,6 +60,11 @@ describe('which words show', () => {
     expect(wordsOf('hai toh nahi है नहीं nhi gaya hoga kiya')).toEqual([]);
   });
 
+  it('drops negations whole, with either apostrophe or none', () => {
+    expect(wordsOf("don't didn't won't isn't", 'don’t can’t', 'didnt wont')).toEqual([]);
+    expect(wordsOf("don't watch the don movie, it isn't pizza")).toEqual(['don', 'movie', 'pizza', 'watch']);
+  });
+
   it('keeps emoji out of words and counts them separately', () => {
     expect(tally('bhai😂😂')).toEqual([{ word: 'bhai', count: 1 }]);
     const seen: string[] = [];

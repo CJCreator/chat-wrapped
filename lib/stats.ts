@@ -125,11 +125,11 @@ export function computeStats(messages: ChatMessage[], dateRange: DateRange): Cha
     }
 
     if (m.containsLink) linkCount[m.sender]++;
-    if (m.isMediaOmitted) {
+    if (m.isMediaOmitted || m.mediaType) {
       mediaCount[m.sender]++;
       mediaTotal++;
-      return;
     }
+    if (m.isMediaOmitted) return;
 
     // Code units are never fewer than graphemes, so a shorter string cannot win: skip counting it.
     if (!longestMessage || m.content.length > longestMessage.length) {

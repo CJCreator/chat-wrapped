@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseChat } from "./parse";
 import { computeStats } from "./stats";
 import type { ChatMessage } from "./types";
 
@@ -309,6 +310,16 @@ describe("computeStats edge cases", () => {
     const s = computeStats(build([[1, "10:00", "Asha", "joined", "system"]]), "latest-year");
     expect(s.totalMessages).toBe(0);
     expect(s.longestMessage).toBeNull();
+  });
+
+  it("counts a captioned photo as media and only its caption as words", async () => {
+    const messages = await parseChat(
+      ["01/03/26, 10:00 - Asha: IMG-20260301-WA0001.jpg (file attached)", "sunset beach", "01/03/26, 10:01 - Ben: nice"].join("\n"),
+    );
+    const s = computeStats(messages, "all-time");
+    expect(s.mediaCount).toEqual({ Asha: 1, Ben: 0 });
+    expect(s.longestMessage?.text).toBe("sunset beach");
+    expect(s.topWords.map((w) => w.word).sort()).toEqual(["beach", "nice", "sunset"]);
   });
 
   it("handles a one-person chat", () => {

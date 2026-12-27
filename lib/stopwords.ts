@@ -15,6 +15,8 @@ export const englishStopwords = new Set<string>([
   'think', 'make', 'want', 'see', 'one', 'may', 'might', 'must', 'shall',
   'really', 'still', 'even', 'much', 'many', 'every', 'something', 'anything', 'nothing',
   'someone', 'everyone', 'way', 'back', 'well', 'good', 'gonna', 'wanna',
+  // Negations typed without the apostrophe. words.ts drops the ones typed with it.
+  'didnt', 'doesnt', 'isnt', 'wasnt', 'arent', 'werent', 'wont', 'wouldnt', 'couldnt', 'shouldnt', 'hasnt', 'havent', 'hadnt', 'aint',
   'omitted', 'media', 'deleted', 'edited', 'null', 'message',
 ]);
 
@@ -35,6 +37,9 @@ export const hinglishStopwords = new Set<string>([
   'है', 'हैं', 'तो', 'के', 'का', 'की', 'को', 'से', 'भी', 'नहीं', 'क्या', 'में', 'और', 'था', 'थी', 'थे', 'हो',
   'हूँ', 'ये', 'वो', 'कि', 'पर', 'ही', 'तुम', 'आप', 'मैं', 'हम', 'एक', 'कर', 'रहा', 'रही', 'रहे', 'गया', 'गई',
 ]);
+
+/** Titles in front of a saved name ("Dr. Ramesh"), without the dot. Short names skip them. */
+export const nameTitles = new Set<string>(['dr', 'mr', 'mrs', 'ms', 'miss', 'prof', 'er', 'adv', 'shri', 'sri', 'smt']);
 
 /** Titles and kin words people save in contact names ("Rohan Bhai"). Name hiding never treats them as part of a name. */
 export const nameHonorifics = new Set<string>([

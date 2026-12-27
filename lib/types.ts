@@ -10,6 +10,7 @@ export interface ChatMessage {
   sender: string;
   content: string;
   isSystemMessage: boolean;
+  /** The whole message is a placeholder. False for media sent with a caption: `content` is then the caption and `mediaType` is set. */
   isMediaOmitted: boolean;
   containsLink: boolean;
   /** Kind of media; null for every message that is not a photo, video, sticker, voice note or document (see FEATURE_PLAN 2.6). */
