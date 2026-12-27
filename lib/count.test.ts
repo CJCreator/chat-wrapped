@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST } from '../api/count';
+import { POST } from '../api/count.mjs';
 import { count } from './count';
 
 const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();

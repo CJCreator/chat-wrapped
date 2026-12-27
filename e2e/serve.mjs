@@ -53,7 +53,7 @@ function resolveFile(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
-  // Stands in for api/count.ts, which only runs on Vercel.
+  // Stands in for api/count.mjs, which only runs on Vercel.
   if (req.method === 'POST' && req.url === '/api/count') {
     res.writeHead(204);
     res.end();
