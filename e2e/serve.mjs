@@ -53,6 +53,13 @@ function resolveFile(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
+  // Stands in for api/count.ts, which only runs on Vercel.
+  if (req.method === 'POST' && req.url === '/api/count') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Method Not Allowed');

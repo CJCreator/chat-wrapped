@@ -1,7 +1,7 @@
 export const faq = {
   title: 'Questions',
   q1: 'Is it safe?',
-  a1: "Yes. Your chat is read by your own browser, on your device. This site is a plain static page with no server that receives files, no account and no analytics. The page is only allowed to talk to its own address. Your chat is never saved: close or reload the page and it's gone. This browser remembers only your display settings (theme, format, name hiding, card order, hidden cards and language).",
+  a1: "Yes. Your chat is read by your own browser, on your device. No server receives your file, and there's no account and no tracking. The page is only allowed to talk to its own address, and all it sends there is one word, 'visit' or 'wrap', so we can count totals: how often the page is opened and how many wraps are made. No names, no messages, no cookies, no ID. Your chat is never saved: close or reload the page and it's gone. This browser remembers only your display settings (theme, format, name hiding, card order, hidden cards and language).",
   q2: 'What does it read?',
   a2: 'Only the one file you pick. From it we read names, times and message text, because that\'s what the cards count: who sends the most, busy hours, top emojis and words, reply speed, and the longest message (which appears on the Hall of fame card). Photos and videos aren\'t in a Without media export, and from a .zip we open only the chat text inside. Turn on Hide names to show first names, initials or "Member 1" instead of names before you share.',
   q3: 'Does it work offline?',

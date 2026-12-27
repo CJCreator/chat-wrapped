@@ -6,6 +6,7 @@ import { CardSkeleton } from '@/components/CardSkeleton';
 import { ErrorHelp } from '@/components/ErrorHelp';
 import { ExportGuide } from '@/components/landing/ExportGuide';
 import { LandingHero, ProgressCard } from '@/components/landing';
+import { count } from '@/lib/count';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { useBackButton } from '@/lib/useBackButton';
@@ -36,6 +37,8 @@ export default function Page() {
     () => ({ dateRange, anonymizeMode: settings.hideNames, cardTheme: settings.theme, cardFormat: settings.format }),
     [dateRange, settings.hideNames, settings.theme, settings.format],
   );
+
+  useEffect(() => count('visit'), []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });

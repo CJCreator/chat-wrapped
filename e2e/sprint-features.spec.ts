@@ -247,7 +247,7 @@ test.describe('Sprint v1.1 browser tests', () => {
     await expect(page.locator('[data-accent-adjusted]')).toBeVisible();
   });
 
-  test('8. Privacy: zero network requests, zero console/page errors, and Full mask hides all fixture senders', async ({
+  test('8. Privacy: only the one-word counter is sent, zero console/page errors, and Full mask hides all fixture senders', async ({
     page,
     context,
     baseURL,
@@ -269,7 +269,7 @@ test.describe('Sprint v1.1 browser tests', () => {
 
     const expectedOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin;
     const unexpectedRequests: string[] = [];
-    const onRequest = (req: { url: () => string; method: () => string }) => {
+    const onRequest = (req: { url: () => string; method: () => string; postData: () => string | null }) => {
       const rawUrl = req.url();
       const url = new URL(rawUrl);
       const isLocalInBrowserUrl =
@@ -282,7 +282,7 @@ test.describe('Sprint v1.1 browser tests', () => {
           url.pathname === '/sw.js' ||
           url.pathname === '/manifest.webmanifest');
       if (!isLocalInBrowserUrl && !isSameOriginStatic) {
-        unexpectedRequests.push(`${req.method()} ${rawUrl}`);
+        unexpectedRequests.push(`${req.method()} ${rawUrl} ${req.postData()}`);
       }
     };
 
@@ -316,7 +316,8 @@ test.describe('Sprint v1.1 browser tests', () => {
     await expect(page.locator('[data-cards-grid]')).toHaveAttribute('aria-busy', 'false');
     page.off('request', onRequest);
 
-    expect(unexpectedRequests).toEqual([]);
+    // One word to the counter is all that may leave, however much is changed afterwards.
+    expect(unexpectedRequests).toEqual([`POST ${expectedOrigin}/api/count wrap`]);
 
     const expectedJson = JSON.parse(readFileSync(EXPECTED_JSON_PATH, 'utf8')) as Record<string, ExpectedFixtureEntry>;
     const forbiddenPatterns = buildForbiddenNamePatterns(expectedJson['android-24h-dmy.txt'].memberList);

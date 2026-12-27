@@ -343,7 +343,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
 
     const expectedOrigin = new URL(baseURL ?? 'http://127.0.0.1:4173').origin;
     const unexpectedRequests: string[] = [];
-    const onRequest = (req: { url: () => string; method: () => string }) => {
+    const onRequest = (req: { url: () => string; method: () => string; postData: () => string | null }) => {
       const rawUrl = req.url();
       const url = new URL(rawUrl);
       const isLocalBlobOrData =
@@ -357,7 +357,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
           url.pathname === '/manifest.webmanifest' ||
           url.pathname === '/');
       if (!isLocalBlobOrData && !isSameOriginStatic) {
-        unexpectedRequests.push(`${req.method()} ${rawUrl}`);
+        unexpectedRequests.push(`${req.method()} ${rawUrl} ${req.postData()}`);
       }
     };
 
@@ -451,7 +451,8 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await page.keyboard.press('Escape');
 
     page.off('request', onRequest);
-    expect(unexpectedRequests).toEqual([]);
+    // One word to the counter is all that may leave, however much is changed afterwards.
+    expect(unexpectedRequests).toEqual([`POST ${expectedOrigin}/api/count wrap`]);
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
