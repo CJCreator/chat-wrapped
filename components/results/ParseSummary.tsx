@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { CircleAlert } from 'lucide-react';
+import { textLink } from '@/components/ui/button';
 import type { DateOrder, ParseReport } from '@/types/chat';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { MAX_MESSAGES } from '@/lib/limits';
@@ -33,10 +35,9 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
     report.systemLines > 0 ? t('customize.skippedLine', { lines: t('customize.systemLineCount', { count: report.systemLines }) }) : '',
   ].filter(Boolean).join(' ');
   const found = report.messages + report.systemLines + report.olderSkipped;
-  const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
 
   return (
-    <div className="flex flex-col items-start gap-1 text-sm text-mut">
+    <div className="flex flex-col items-start text-sm text-muted">
       <p data-parse-summary>{summary}</p>
       {report.olderSkipped > 0 && (
         <p data-cap-notice>{t('customize.capNotice', { found, max: MAX_MESSAGES })}</p>
@@ -46,7 +47,7 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
           type="button"
           aria-expanded="false"
           onClick={() => setOpened(true)}
-          className={`inline-flex min-h-11 items-center px-1 font-semibold text-green underline underline-offset-4 ${focus}`}
+          className={textLink}
         >
           {t('customize.dateWrong')}
         </button>
@@ -54,14 +55,17 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
       {open && (
         <>
           {assumed && (
-            <p data-date-order-notice>{t('customize.dateGuessed')}</p>
+            <p data-date-order-notice className="mt-3 flex items-start gap-2 rounded-control bg-warn-soft px-3 py-2 text-warn-ink text-pretty">
+              <CircleAlert size={18} aria-hidden="true" className="mt-px shrink-0" />
+              {t('customize.dateGuessed')}
+            </p>
           )}
-          <fieldset className={`flex flex-wrap gap-2 ${pending ? 'opacity-50' : ''}`}>
-            <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-mut">{t('customize.dateFormat')}</legend>
+          <fieldset className={`mt-3 flex flex-wrap gap-2 ${pending ? 'opacity-50' : ''}`}>
+            <legend className="eyebrow mb-1.5">{t('customize.dateFormat')}</legend>
             {ORDERS.map((o) => (
               <label
                 key={o.value}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-4 font-semibold text-ink has-[:checked]:border-green has-[:checked]:bg-green has-[:checked]:text-bg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green"
+                className="focus-ring-within relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line-strong px-3 font-semibold text-ink has-checked:bg-raised"
               >
                 <input
                   type="radio"
@@ -71,7 +75,7 @@ export function ParseSummary({ report, pending, onDateOrderChange }: ParseSummar
                   aria-disabled={pending}
                   onChange={() => !pending && onDateOrderChange(o.value)}
                   onClick={() => o.value === report.dateOrder && setOpened(false)}
-                  className="sr-only"
+                  className="size-4 accent-current"
                 />
                 {t(o.label)}
               </label>

@@ -1,24 +1,109 @@
 @import "tailwindcss";
 
-/* Page-level tokens (dark). Card colours live in the --c-* variables below. */
+/* Room for a floating box. Shorter windows (a phone on its side, 400% zoom) keep it in the page. */
+@custom-variant tall (@media (min-height: 36rem));
+
+/*
+ * App tokens. Named by job, not by colour, so light and dark swap underneath them. Dark is the default.
+ * Card colours are separate: they live in the --c-* variables below and never follow the system setting.
+ * lib/theme.contrast.test.ts checks every text and control pair in both schemes.
+ */
 @theme {
-  --color-bg: #0B141A;
-  --color-card: #111B21;
-  --color-elev: #1B2A31;
-  --color-line: #233138;
-  --color-green: #25D366;
-  --color-purple: #A855F7;
-  --color-yellow: #FACC15;
-  --color-ink: #E9EDEF;
-  --color-mut: #8696A0;
-  --color-faint: #53656F;
+  /* 60%: neutrals, tinted towards the accent's cool side */
+  --color-canvas: oklch(0.185 0.018 238);
+  --color-surface: oklch(0.222 0.019 235);
+  --color-raised: oklch(0.275 0.021 233);
+  --color-raised-hover: oklch(0.32 0.022 233);
+  --color-line: oklch(0.315 0.02 233);
+  --color-line-strong: oklch(0.56 0.024 233);
+  /* 30%: text */
+  --color-ink: oklch(0.95 0.005 230);
+  --color-muted: oklch(0.745 0.02 233);
+  /* 10%: one accent, kept for the main action and for "on" */
+  --color-accent: oklch(0.761 0.201 150);
+  --color-accent-hover: oklch(0.81 0.19 150);
+  --color-on-accent: oklch(0.185 0.03 160);
+  --color-accent-ink: oklch(0.8 0.18 150);
+  --color-accent-soft: oklch(0.285 0.05 160);
+  /* Status. Always shown with an icon or words, never by colour alone. */
+  --color-warn-ink: oklch(0.87 0.15 92);
+  --color-warn-soft: oklch(0.285 0.04 92);
+  --color-danger-ink: oklch(0.79 0.13 25);
+  --color-danger-soft: oklch(0.275 0.055 25);
+  --color-focus: oklch(0.97 0.005 230);
+
+  /* Fluid sizes in rem, so they follow the reader's browser font size. */
+  --text-display: clamp(2.25rem, 1.5rem + 3.3vw, 4.25rem);
+  --text-display--line-height: 1.03;
+  --text-display--letter-spacing: -0.03em;
+  --text-title: clamp(1.75rem, 1.45rem + 1.3vw, 2.5rem);
+  --text-title--line-height: 1.12;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: 1.25rem;
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.01em;
+
+  /* Concentric: panel (20) - 8 padding = control (12), control - 4 = inner (8). Cards keep their own 28px. */
+  --radius-inner: 0.5rem;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.25rem;
   --radius-card: 28px;
+
+  --shadow-panel: inset 0 1px 0 var(--sheen), 0 1px 2px var(--shade-near);
+  --shadow-pop: inset 0 1px 0 var(--sheen), 0 2px 6px var(--shade-near), 0 16px 40px -8px var(--shade-far);
+
+  --container-page: 79rem;
+
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: var(--ease-glide);
+  --ease-glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: linear(0, 0.36, 0.8, 1.005, 1.045, 1.028, 1.009, 1);
 }
 
 /* Inline so the font variables (set on <html> by next/font) resolve where they are used. */
 @theme inline {
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --sheen: oklch(1 0 0 / 0.05);
+  --shade-near: oklch(0 0 0 / 0.3);
+  --shade-far: oklch(0 0 0 / 0.55);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --color-canvas: oklch(0.975 0.004 230);
+    --color-surface: oklch(1 0 0);
+    --color-raised: oklch(0.94 0.007 230);
+    --color-raised-hover: oklch(0.905 0.009 230);
+    --color-line: oklch(0.895 0.008 230);
+    --color-line-strong: oklch(0.61 0.02 233);
+    --color-ink: oklch(0.235 0.02 235);
+    --color-muted: oklch(0.47 0.021 233);
+    --color-accent-hover: oklch(0.72 0.195 150);
+    --color-accent-ink: oklch(0.47 0.125 152);
+    --color-accent-soft: oklch(0.945 0.045 155);
+    --color-warn-ink: oklch(0.46 0.095 80);
+    --color-warn-soft: oklch(0.955 0.05 92);
+    --color-danger-ink: oklch(0.49 0.17 27);
+    --color-danger-soft: oklch(0.955 0.025 25);
+    --color-focus: oklch(0.235 0.02 235);
+    --sheen: oklch(1 0 0 / 0.6);
+    --shade-near: oklch(0.3 0.03 235 / 0.08);
+    --shade-far: oklch(0.3 0.03 235 / 0.22);
+  }
+}
+
+/* Readers who ask for more contrast get stronger edges and secondary text. */
+@media (prefers-contrast: more) {
+  :root {
+    --color-line: var(--color-line-strong);
+    --color-muted: var(--color-ink);
+  }
 }
 
 /* Cards read these so themes swap per card. Mirrors lib/theme.ts: change both together. Dark is the default. */
@@ -53,17 +138,51 @@
   --c-panel1: #E3F6EC; --c-panel2: #EFE7FF;
 }
 
-body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
 
-/* Devanagari needs more line height than the tight display leading. Card text is lang="en", so cards are untouched. */
-:lang(hi) :is(h1, h2, h3) { line-height: 1.3; }
+/* Layers, lowest first. Native dialogs sit above all of these in the browser's top layer. */
+@utility z-bar { z-index: 20; }
+@utility z-dock { z-index: 30; }
+@utility z-toast { z-index: 40; }
+
+/* Small label above a heading or a field. */
+@utility eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+}
+
+/* One focus ring for everything: page ink on page background, so it never blends into the green. */
+@layer base {
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+}
+/* For a label that wraps a visually hidden input. */
+@utility focus-ring-within {
+  &:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+}
+
+/* Devanagari needs more line height than the tight display leading, and letter spacing breaks its joined
+   top line. Card text is lang="en", so cards are untouched. */
+:lang(hi) :is(h1, h2, h3) { line-height: 1.3; letter-spacing: 0; }
+.eyebrow:lang(hi) { letter-spacing: 0; }
 
 /* Hindi readers never see the English first frame. The 1.5 s animation reveals the page if JavaScript fails. */
 html[data-lang="hi"]:not([data-i18n-ready]) body { visibility: hidden; animation: cw-reveal 0s 1.5s forwards; }
 @keyframes cw-reveal { to { visibility: visible; } }
 
-/* Native dialogs (story, Customize sheet) lock the page scroll with no JavaScript. */
+/* Native dialogs (story, preview, Customize) lock the page scroll. The gutter stays, so nothing jumps sideways. */
+html { scrollbar-gutter: stable; }
 html:has(dialog[open]) { overflow: hidden; }
+
+/* Tabbing never parks the focused control under the top bar or the bottom dock. */
+html:has([data-topbar]) { scroll-padding-block: 5rem 6rem; }
+/* The invite box is taller. The page also gets room to scroll its last card clear of it. */
+@media (min-height: 36rem) {
+  html:has([data-share-toast]) { scroll-padding-bottom: 24rem; }
+  html:has([data-share-toast]) #main { padding-bottom: 24rem; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }

@@ -6,6 +6,7 @@ export const landing = {
   subline: 'Turn your WhatsApp export into shareable cards. Who talks most, who replies fastest, and more.',
   dropPointer: 'Drop your chat export here',
   dropTouch: 'Choose your chat export',
+  dropRelease: 'Let go to start',
   accept: 'A .txt or .zip from WhatsApp, up to {max} messages',
   chooseFile: 'Choose chat file',
   trySample: 'Try with sample group chat',

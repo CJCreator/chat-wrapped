@@ -2,8 +2,10 @@
 
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Info } from 'lucide-react';
+import { SEGMENT_TRACK, SegmentThumb, segmentItem } from '@/components/ui/Segmented';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { MAX_MESSAGES } from '@/lib/limits';
+import { Section } from './Section';
 import { StepIllustration } from './StepIllustration';
 
 type Platform = 'ios' | 'android';
@@ -22,14 +24,13 @@ function Emphasis({ text }: { text: string }) {
   );
 }
 
-export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: string; headingLevel?: 2 | 3 }) {
+export function ExportGuide() {
   const { t } = useT();
   const uid = useId();
   const detected = useSyncExternalStore(subscribe, thisPhone, (): Platform => 'ios');
   const [picked, setTab] = useState<Platform | null>(null);
   const tab = picked ?? detected;
   const tabRefs = useRef<Record<Platform, HTMLButtonElement | null>>({ ios: null, android: null });
-  const Heading = `h${headingLevel}` as const;
   const tabId = (p: Platform) => `${uid}-tab-${p}`;
   const panelId = `${uid}-panel`;
 
@@ -47,16 +48,9 @@ export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: st
   };
 
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      className="mx-auto w-full max-w-[640px] scroll-mt-4 px-4 py-10 [content-visibility:auto] [contain-intrinsic-size:auto_640px]"
-    >
-      <Heading id={`${id}-title`} tabIndex={-1} className="font-display outline-none text-2xl font-bold tracking-tight text-ink">
-        {t('guide.title')}
-      </Heading>
-
-      <div role="tablist" aria-label={t('guide.tabsLabel')} className="mt-5 flex gap-1 rounded-xl bg-elev p-1">
+    <Section id="export-guide" title={t('guide.title')}>
+      <div role="tablist" aria-label={t('guide.tabsLabel')} className={`${SEGMENT_TRACK} max-w-sm`}>
+        <SegmentThumb index={PLATFORMS.indexOf(tab)} count={PLATFORMS.length} />
         {PLATFORMS.map((p) => (
           <button
             key={p}
@@ -71,17 +65,16 @@ export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: st
             tabIndex={tab === p ? 0 : -1}
             onClick={() => setTab(p)}
             onKeyDown={onKeyDown}
-            className={`min-h-11 flex-1 rounded-[10px] px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-              tab === p ? 'bg-green text-bg' : 'text-mut hover:text-ink'
-            }`}
+            className={segmentItem(tab === p)}
           >
             {t(p === 'ios' ? 'guide.tabIos' : 'guide.tabAndroid')}
           </button>
         ))}
       </div>
 
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId(tab)}>
-        <ol className="mt-5 flex flex-col gap-3">
+      {/* The steps react to their own width: a list when narrow, three columns when there is room. */}
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(tab)} className="@container mt-4">
+        <ol className="grid gap-3 @2xl:grid-cols-3 @2xl:gap-4">
           {STEPS.map((n) => {
             const title = t(`guide.${tab}Step${n}Title`);
             const last = n === 3;
@@ -90,24 +83,19 @@ export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: st
                 key={`${tab}-${n}`}
                 data-guide-step=""
                 {...(last ? { 'data-without-media': '' } : {})}
-                className={`flex items-center gap-4 rounded-[18px] bg-elev p-4 ${last ? 'border-2 border-green' : 'border-2 border-transparent'}`}
+                className={`flex min-w-0 flex-wrap items-center justify-between gap-4 rounded-panel border bg-surface p-4 @2xl:flex-col-reverse @2xl:flex-nowrap @2xl:items-start @2xl:justify-end @2xl:gap-5 @2xl:p-5 ${
+                  last ? 'border-accent-ink' : 'border-line'
+                }`}
               >
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-green font-display font-bold text-bg"
-                >
-                  {n}
-                </span>
-                <div className="min-w-0 flex-1">
-                  {last && (
-                    <span className="mb-1 inline-block rounded-full bg-green px-2.5 py-0.5 text-xs font-bold text-bg">
-                      {t('guide.pickThis')}
-                    </span>
-                  )}
-                  <div className="font-semibold text-ink">
-                    <Emphasis text={title} />
-                  </div>
-                  <div className="text-sm text-mut">{t(`guide.${tab}Step${n}Hint`)}</div>
+                <div className="min-w-0 flex-1 basis-36 @2xl:flex-none">
+                  <p className="eyebrow flex min-h-6 items-center gap-2 tabular-nums">
+                    <span aria-hidden="true">{n} / {STEPS.length}</span>
+                    {last && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent-ink">{t('guide.pickThis')}</span>
+                    )}
+                  </p>
+                  <p className="mt-1 font-semibold"><Emphasis text={title} /></p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted text-pretty">{t(`guide.${tab}Step${n}Hint`)}</p>
                 </div>
                 <StepIllustration
                   platform={tab}
@@ -120,10 +108,10 @@ export function ExportGuide({ id = 'export-guide', headingLevel = 2 }: { id?: st
         </ol>
       </div>
 
-      <p className="mt-5 flex items-start gap-3 rounded-[18px] border border-yellow/30 bg-yellow/10 p-4 text-sm text-yellow">
-        <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
-        <span>{t('guide.note', { max: MAX_MESSAGES })}</span>
+      <p className="mt-4 flex max-w-[65ch] items-start gap-2 text-sm text-muted text-pretty">
+        <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+        {t('guide.note', { max: MAX_MESSAGES })}
       </p>
-    </section>
+    </Section>
   );
 }

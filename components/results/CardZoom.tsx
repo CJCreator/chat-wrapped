@@ -1,28 +1,32 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import { button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/Dialog';
 import { renderCard } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
-import { useBackButton } from '@/lib/useBackButton';
+import type { CardFormat } from '@/lib/types';
 
 interface CardZoomProps {
-  n: number;
   title: string;
   cacheKey: string;
   getCard: () => HTMLElement | null;
+  format: CardFormat;
   disabled: boolean;
   children: ReactNode;
 }
 
-/** Tap a card to see the exact PNG that would be exported, full screen. */
-export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: CardZoomProps) {
+/**
+ * Tap a card to see the exact PNG that would be exported, full screen. The button lies over the card instead of
+ * around it, so screen readers can read the card's own headings and numbers.
+ */
+export function CardZoom({ title, cacheKey, getCard, format, disabled, children }: CardZoomProps) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
   const { t } = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
-  useBackButton(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -38,12 +42,8 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
       },
       () => { if (!cancelled) setFailed(true); },
     );
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    closeRef.current?.focus();
     return () => {
       cancelled = true;
-      window.removeEventListener('keydown', onKey);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setUrl('');
       setFailed(false);
@@ -52,44 +52,39 @@ export function CardZoom({ n, title, cacheKey, getCard, disabled, children }: Ca
 
   return (
     <>
+      {children}
       <button
         type="button"
         aria-label={t('results.zoomOpen', { title })}
-        aria-describedby={`card-${n}`}
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className="block w-full cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:cursor-default"
+        className="absolute inset-0 w-full cursor-zoom-in rounded-card disabled:cursor-default"
+      />
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        focusRef={closeRef}
+        aria-label={t('results.zoomDialog')}
+        className="m-auto max-h-dvh w-[min(100%,28rem)] max-w-none overflow-y-auto overscroll-contain bg-transparent p-4 text-ink transition-[opacity,scale,display,overlay] transition-discrete duration-200 ease-glide not-open:scale-95 not-open:opacity-0 starting:open:scale-95 starting:open:opacity-0 backdrop:bg-black/80 motion-reduce:transition-none"
       >
-        {children}
-      </button>
-      {open && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('results.zoomDialog')}
-          className="fixed inset-0 z-50 flex flex-col items-center gap-4 overflow-y-auto bg-bg/95 p-4"
-        >
-          <div className="flex w-full max-w-md justify-end">
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={() => setOpen(false)}
-              className="min-h-11 rounded-xl border border-line bg-card px-5 text-sm font-semibold text-ink hover:bg-elev focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
-            >
-              {t('results.zoomClose')}
-            </button>
-          </div>
+        <button ref={closeRef} type="button" onClick={() => setOpen(false)} className={`${button('secondary')} mb-3 ml-auto flex`}>
+          <X size={18} aria-hidden="true" />
+          {t('results.zoomClose')}
+        </button>
+        {/* The box has the picture's shape from the start, so nothing jumps when it arrives. */}
+        <div className={`flex w-full items-center justify-center overflow-hidden rounded-panel bg-surface ${format === 'story' ? 'aspect-[1080/1920]' : 'aspect-[4/5]'}`}>
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt={t('results.zoomAlt', { title })} className="h-auto w-full max-w-md rounded-2xl" />
+            <img src={url} alt={t('results.zoomAlt', { title })} className="size-full" />
           ) : (
-            <p role="status" className="text-sm text-mut">
-              {failed ? t('results.exportFailed') : t('results.zoomPreparing')}
-            </p>
+            open && (
+              <p role="status" className="p-6 text-center text-sm text-muted">
+                {t(failed ? 'results.exportFailed' : 'results.zoomPreparing')}
+              </p>
+            )
           )}
-        </div>,
-        document.body,
-      )}
+        </div>
+      </Dialog>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import type { HiComplete } from './types';
 
 export const results: HiComplete['results'] = {
-  startOver: '← दोबारा शुरू करें',
+  startOver: 'दोबारा शुरू करें',
   customize: 'कस्टमाइज़ करें',
   parsedLocally: 'यहीं प्रोसेस हुआ',
   playStory: 'Story चलाएँ',

@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Share2, X } from 'lucide-react';
 import { cardComponent, cardTitle } from '@/components/cards';
 import { CardScopeContext } from '@/components/cards/scope';
+import { button } from '@/components/ui/button';
 import { shareOrDownload } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { useBackButton } from '@/lib/useBackButton';
+import { REDUCED_MOTION, useMediaQuery } from '@/lib/useMediaQuery';
 import {
   HOLD_MS, STORY_CARD_MS, fitScale, initialStory, isPaused, segmentFill, storyStep, tapAction,
   type StoryAction, type StoryState,
@@ -16,7 +18,8 @@ import type { ShareResult } from '@/types/chat';
 
 const CARD_WIDTH = 400;
 const CARD_HEIGHT = 711;
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+/** As wide as the card, which fills the height left by the two bars, so the controls stay next to it on big screens. */
+const COLUMN = 'mx-auto w-full max-w-[max(24rem,calc((100dvh-7.5rem)*0.5626))] shrink-0 px-3';
 
 interface StoryViewerProps {
   stats: ChatStatsView;
@@ -33,19 +36,9 @@ interface StoryViewerProps {
 
 const identity = (sender: string) => sender;
 
-function subscribeMotion(cb: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener('change', cb);
-  return () => query.removeEventListener('change', cb);
-}
-const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
-
-const barButton =
-  'flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green disabled:opacity-40';
-
 export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headlines, version, revision, onClose, onExported }: StoryViewerProps) {
   const { t } = useT();
-  const reduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false);
+  const reduced = useMediaQuery(REDUCED_MOTION);
   const total = cards.length;
 
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -213,13 +206,14 @@ export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headline
       data-story
       aria-label={t('story.dialog')}
       onKeyDown={onKeyDown}
-      className="fixed inset-0 m-0 h-dvh open:flex max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-bg p-0 text-ink"
+      className="fixed inset-0 m-0 h-dvh open:flex max-h-none w-screen max-w-none flex-col overflow-hidden border-0 bg-canvas p-0 text-ink"
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
     >
-      <div className="flex h-14 shrink-0 items-center gap-2 px-3">
+      <div className={`flex h-14 items-center gap-1 ${COLUMN}`}>
         <div
           data-story-progress
           role="progressbar"
+          aria-label={t('story.dialog')}
           aria-valuemin={1}
           aria-valuemax={Math.max(total, 1)}
           aria-valuenow={pos}
@@ -230,10 +224,10 @@ export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headline
             const fill = segmentFill(i, index);
             const full = fill === 'full' || (fill === 'active' && reduced);
             return (
-              <span key={card} aria-hidden="true" className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-elev">
+              <span key={card} aria-hidden="true" className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-raised-hover">
                 <span
                   ref={fill === 'active' && !reduced ? fillRef : undefined}
-                  className={`block h-full origin-left rounded-full ${fill === 'active' ? 'bg-green' : 'bg-ink'}`}
+                  className={`block h-full origin-left rounded-full ${fill === 'active' ? 'bg-accent' : 'bg-ink'}`}
                   style={{ transform: full ? 'scaleX(1)' : 'scaleX(0)' }}
                 />
               </span>
@@ -241,11 +235,11 @@ export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headline
           })}
         </div>
         {!reduced && (
-          <button type="button" aria-label={t(state.userPaused ? 'story.resume' : 'story.pause')} onClick={() => send({ type: 'toggle' })} className={`${barButton} text-ink hover:bg-elev`}>
+          <button type="button" aria-label={t(state.userPaused ? 'story.resume' : 'story.pause')} onClick={() => send({ type: 'toggle' })} className={button('ghost', 'icon')}>
             {state.userPaused ? <Play aria-hidden="true" size={20} /> : <Pause aria-hidden="true" size={20} />}
           </button>
         )}
-        <button type="button" aria-label={t('story.close')} onClick={() => dialogRef.current?.close()} className={`${barButton} text-ink hover:bg-elev`}>
+        <button type="button" aria-label={t('story.close')} onClick={() => dialogRef.current?.close()} className={button('ghost', 'icon')}>
           <X aria-hidden="true" size={22} />
         </button>
       </div>
@@ -276,21 +270,21 @@ export function StoryViewer({ stats, cards, theme, wrapperStyle, cover, headline
         />
       </div>
 
-      <div className="flex min-h-16 shrink-0 items-center justify-between gap-2 px-3 py-2">
-        <button type="button" disabled={index === 0} aria-label={t('story.previous')} onClick={() => send({ type: 'prev' })} className={`${barButton} border border-line text-ink hover:bg-elev`}>
+      <div className={`flex min-h-16 items-center justify-between gap-2 py-2 ${COLUMN}`}>
+        <button type="button" disabled={index === 0} aria-label={t('story.previous')} onClick={() => send({ type: 'prev' })} className={button('outline')}>
           <ChevronLeft aria-hidden="true" size={18} />
           <span className="hidden sm:inline">{t('story.previous')}</span>
         </button>
-        <button type="button" onClick={share} className={`${barButton} border border-line text-ink hover:bg-elev`}>
+        <button type="button" onClick={share} className={button('outline')}>
           <Share2 aria-hidden="true" size={18} />
           {t('story.share')}
         </button>
-        <button type="button" aria-label={t(last ? 'story.done' : 'story.next')} onClick={() => send({ type: 'next' })} className={`${barButton} bg-green font-bold text-bg hover:brightness-110`}>
+        <button type="button" aria-label={t(last ? 'story.done' : 'story.next')} onClick={() => send({ type: 'next' })} className={button('primary')}>
           <span className={last ? undefined : 'hidden sm:inline'}>{t(last ? 'story.done' : 'story.next')}</span>
           {!last && <ChevronRight aria-hidden="true" size={18} />}
         </button>
       </div>
-      {failed && <p role="alert" className="px-3 pb-2 text-center text-sm text-ink">{t('story.shareFailed')}</p>}
+      {failed && <p role="alert" className="px-3 pb-2 text-center text-sm font-medium text-danger-ink">{t('story.shareFailed')}</p>}
       <p role="status" className="sr-only">
         {n === undefined ? '' : t('story.live', { pos, total, title: cardTitle(n) })}
       </p>

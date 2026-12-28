@@ -1,15 +1,19 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Copy, X } from 'lucide-react';
+import { button, field } from '@/components/ui/button';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { buildCaption, whatsAppUrl } from '@/lib/shareLoop';
+import { NoticeLine, type Notice } from './Snackbar';
 
-const BUTTON =
-  'inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
-
-export function ShareToast({ open, onClose }: { open: boolean; onClose(): void }) {
+/**
+ * It floats, except in short windows, where it would cover everything and sits at the end of the page instead.
+ * On wide screens it opens on the left, over the cards: they scroll out from under it, the customize panel cannot.
+ * `notice` is what the page message would say. This box covers its place, so it shows it instead.
+ */
+export function ShareToast({ open, notice, onClose }: { open: boolean; notice: Notice | null; onClose(): void }) {
   const { t, lang } = useT();
-  const [entered, setEntered] = useState(false);
   const [status, setStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const headingRef = useRef<HTMLParagraphElement>(null);
@@ -17,12 +21,7 @@ export function ShareToast({ open, onClose }: { open: boolean; onClose(): void }
 
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() => setEntered(true));
-    return () => {
-      cancelAnimationFrame(frame);
-      setEntered(false);
-      setStatus('idle');
-    };
+    return () => setStatus('idle');
   }, [open]);
 
   useEffect(() => {
@@ -67,21 +66,22 @@ export function ShareToast({ open, onClose }: { open: boolean; onClose(): void }
           role="region"
           aria-labelledby={headingId}
           onKeyDown={onKeyDown}
-          className={`fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-line bg-card p-4 shadow-xl sm:bottom-6 sm:left-auto sm:right-6 sm:w-[380px] motion-safe:transition motion-safe:duration-200 ${
-            entered ? '' : 'motion-safe:translate-y-2 motion-safe:opacity-0'
-          }`}
+          className="mx-4 mb-28 rounded-panel border border-line bg-surface p-4 shadow-pop transition duration-300 ease-glide motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0 sm:mb-6 sm:w-96 tall:fixed tall:inset-x-4 tall:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] tall:z-toast tall:m-0 tall:sm:bottom-6 tall:sm:left-auto tall:sm:right-6 tall:lg:left-6 tall:lg:right-auto"
         >
           <div className="flex items-start justify-between gap-2">
-            <p ref={headingRef} id={headingId} tabIndex={-1} className="text-base font-bold text-ink outline-none">
-              {t('share.title')}
-            </p>
+            <div className="min-w-0 pt-2">
+              <div role="status" className="text-sm font-semibold not-empty:mb-2">{notice && <NoticeLine notice={notice} />}</div>
+              <p ref={headingRef} id={headingId} tabIndex={-1} className="font-semibold text-balance outline-none">
+                {t('share.title')}
+              </p>
+            </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={t('share.close')}
-              className={`${BUTTON} -mr-2 -mt-2 w-11 shrink-0 px-0 text-lg text-mut hover:text-ink`}
+              className={`${button('ghost', 'icon')} -mr-2 -mt-1`}
             >
-              <span aria-hidden="true">×</span>
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
           <textarea
@@ -90,22 +90,23 @@ export function ShareToast({ open, onClose }: { open: boolean; onClose(): void }
             rows={3}
             value={caption}
             aria-label={t('share.captionLabel')}
-            className="mt-2 w-full resize-none rounded-xl border border-line bg-bg p-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+            className={`${field} mt-2 resize-none py-2.5 text-sm!`}
           />
-          <p aria-hidden="true" className="mt-1 min-h-5 text-xs text-mut">{message}</p>
+          <p aria-hidden="true" className="mt-1 min-h-5 text-xs text-muted">{message}</p>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
               onClick={copy}
-              className={`${BUTTON} flex-1 border border-line text-ink hover:bg-elev`}
+              className={`${button('outline')} flex-1`}
             >
+              <Copy size={16} aria-hidden="true" />
               {t('share.copy')}
             </button>
             <a
               href={whatsAppUrl(caption)}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${BUTTON} flex-1 bg-green font-bold text-bg hover:brightness-110`}
+              className={`${button('primary')} flex-1`}
             >
               {t('share.whatsapp')}
             </a>

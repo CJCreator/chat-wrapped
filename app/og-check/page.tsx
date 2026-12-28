@@ -45,9 +45,9 @@ export default function OgCheck() {
       </div>
       <h1 className="font-display absolute left-16 top-[190px] text-[64px] leading-[1.05] tracking-[-0.01em]">
         <span className="block whitespace-nowrap">Your group chat,</span>
-        <span className="block text-green">Wrapped.</span>
+        <span className="block text-[color:var(--c-a1)]">Wrapped.</span>
       </h1>
-      <p className="absolute left-16 top-[400px] w-[500px] text-[26px] leading-[1.35] text-mut">
+      <p className="absolute left-16 top-[400px] w-[500px] text-[26px] leading-[1.35] text-[color:var(--c-mut)]">
         Shareable cards, made on your phone. Nothing uploaded.
       </p>
       <div className="absolute right-0 top-0 h-[630px] w-[560px]">

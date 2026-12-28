@@ -1,7 +1,7 @@
 ﻿import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFileSync, rmSync } from 'node:fs';
-import { createBigChatTempFile, readPngDimensions, readPngFileDimensions, waitForResultsReady } from './helpers';
+import { createBigChatTempFile, openCardEditor, readPngDimensions, readPngFileDimensions, waitForResultsReady } from './helpers';
 
 test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-card actions', () => {
   test('1b. Show {title} checkbox label and Share primary button styling', async ({ page }) => {
@@ -14,7 +14,7 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
     await expect(showOverview).toBeChecked();
 
     const shareBtn = page.getByRole('button', { name: 'Share Overview' });
-    const downloadBtn = page.getByRole('button', { name: 'Download PNG: Overview' });
+    const downloadBtn = page.getByRole('button', { name: 'Download Overview as PNG' });
     const shareBg = await shareBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     const downloadBg = await downloadBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(shareBg).not.toBe('rgba(0, 0, 0, 0)');
@@ -195,6 +195,7 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
     await waitForResultsReady(page, 9);
 
     await page.locator('label:has([data-include-toggle="2"])').click();
+    await openCardEditor(page, 'Night owl');
     await page.getByRole('button', { name: 'Move Night owl earlier' }).click();
 
     await page.getByRole('button', { name: 'Play story' }).click();
@@ -203,10 +204,10 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
     const live = dialog.locator('p[role="status"]');
 
     await expect(bar).toHaveAttribute('aria-valuemax', '8');
-    await expect(live).toHaveText('Card 1 of 8: Overview');
+    await expect(live).toHaveText('Overview, card 1 of 8');
 
     await page.keyboard.press('ArrowRight');
-    await expect(live).toHaveText('Card 2 of 8: Night owl');
+    await expect(live).toHaveText('Night owl, card 2 of 8');
 
     const seen: string[] = [];
     for (let i = 2; i <= 8; i++) {
@@ -260,8 +261,8 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
     await waitForResultsReady(page, 9);
 
     // Edit headline on card 2 (max 32 graphemes enforced, group label includes position/total, PNG size, reset)
-    await expect(page.locator('[data-card-slot="2"]')).toHaveAttribute('aria-label', 'Card 2 of 9: Chatterbox');
-    await page.getByRole('button', { name: 'Edit text: Chatterbox headline' }).click();
+    await expect(page.locator('[data-card-slot="2"]')).toHaveAttribute('aria-label', 'Chatterbox, card 2 of 9');
+    await openCardEditor(page, 'Chatterbox');
     const headlineInput = page.getByRole('textbox', { name: 'Headline' });
     await headlineInput.fill('W'.repeat(45));
     const expectedHeadline = 'W'.repeat(32);
@@ -270,7 +271,7 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
 
     const [card2Download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PNG: Chatterbox' }).click(),
+      page.getByRole('button', { name: 'Download Chatterbox as PNG' }).click(),
     ]);
     const card2Path = await card2Download.path();
     expect(card2Path).toBeTruthy();
@@ -296,6 +297,7 @@ test.describe('Frontend sprint: results, mobile carousel, story viewer, and per-
     expect(Object.keys(zip8.files).filter((n) => n.endsWith('.png'))).toHaveLength(8);
 
     // Move card 1 later -> grid order, live announcer, focus preserved on move button, zip & share order follow
+    await openCardEditor(page, 'Overview');
     const moveLaterBtn = page.getByRole('button', { name: 'Move Overview later' });
     await moveLaterBtn.click();
 

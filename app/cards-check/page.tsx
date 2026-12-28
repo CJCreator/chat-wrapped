@@ -312,7 +312,7 @@ function gradientPhoto(theme: ThemeName): string {
 const choices =<T extends string>(key: string, options: T[], value: T) => (
   <div className="flex gap-1">
     {options.map((o) => (
-      <button key={o} onClick={() => setParam(key, o)} className={`rounded-full px-3 py-1 text-sm ${o === value ? 'bg-[var(--color-green)] text-black' : 'bg-[var(--color-elev)]'}`}>{o}</button>
+      <button key={o} onClick={() => setParam(key, o)} className={`rounded-full px-3 py-1 text-sm ${o === value ? 'bg-[var(--color-accent)] text-black' : 'bg-[var(--color-raised)]'}`}>{o}</button>
     ))}
   </div>
 );

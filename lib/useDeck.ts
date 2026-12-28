@@ -4,7 +4,7 @@ import { buildDeck, moveCard, placeAfterMove, setHidden as withHidden, type Deck
 import { clipGraphemes, HEADLINE_MAX } from './cardText';
 import { cardHasContent } from './format';
 import { useT } from './i18n/I18nProvider';
-import { resetLook, updateSettings, useSettings } from './settings';
+import { resetLook, settingsStore, updateSettings, useSettings, type Settings } from './settings';
 import type { ChatStatsView } from './types';
 
 export interface DeckApi {
@@ -22,16 +22,20 @@ export interface DeckApi {
   /** Goes up by one on every headline change. */
   contentRev: number;
   reset(): void;
+  /** Takes back the last reset. Null once anything has changed since. */
+  undoReset: (() => void) | null;
 }
 
 const NO_HEADLINES: ReadonlyMap<number, string> = new Map();
 
 export function useDeck(stats: ChatStatsView): DeckApi {
   const { t } = useT();
-  const { order, hidden } = useSettings();
+  const settings = useSettings();
+  const { order, hidden } = settings;
   const [announcement, setAnnouncement] = useState('');
   const [headlines, setHeadlines] = useState<ReadonlyMap<number, string>>(NO_HEADLINES);
   const [contentRev, setContentRev] = useState(0);
+  const [lastReset, setLastReset] = useState<{ before: Settings; headlines: ReadonlyMap<number, string>; after: Settings; rev: number } | null>(null);
 
   const personalShown = stats.personal !== null;
   const hasContent = useCallback((n: number) => cardHasContent(n, stats), [stats]);
@@ -94,9 +98,21 @@ export function useDeck(stats: ChatStatsView): DeckApi {
   const reset = useCallback(() => {
     resetLook();
     setHeadlines(NO_HEADLINES);
-    setContentRev((rev) => rev + 1);
+    setContentRev(contentRev + 1);
     setAnnouncement('');
-  }, []);
+    setLastReset({ before: settings, headlines, after: settingsStore.get(), rev: contentRev + 1 });
+  }, [settings, headlines, contentRev]);
+
+  const canUndo = lastReset !== null && lastReset.after === settings && lastReset.rev === contentRev;
+  const undoReset = canUndo
+    ? () => {
+        const { theme, format, hideNames, order: oldOrder, hidden: oldHidden } = lastReset.before;
+        updateSettings({ theme, format, hideNames, order: oldOrder, hidden: oldHidden });
+        setHeadlines(lastReset.headlines);
+        setContentRev(contentRev + 1);
+        setLastReset(null);
+      }
+    : null;
 
   return {
     entries: deck.entries,
@@ -110,5 +126,6 @@ export function useDeck(stats: ChatStatsView): DeckApi {
     setHeadline,
     contentRev,
     reset,
+    undoReset,
   };
 }

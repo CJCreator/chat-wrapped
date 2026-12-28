@@ -30,7 +30,7 @@ You can switch between the latest year and all time, pick a theme (dark, neon, p
 
 - The file is read and processed in a background worker on your device. The chat is never sent anywhere, and there is no account or tracking.
 - A security rule (CSP) limits the page to requests to its own address.
-- The page sends one word to that address, `visit` when it opens or `wrap` when cards are made from a real file, to add one to an anonymous total. No names, messages, cookies or IDs go with it, and IP addresses are not stored. The code is [`api/count.ts`](api/count.ts).
+- The page sends one word to that address, `visit` when it opens or `wrap` when cards are made from a real file, to add one to an anonymous total. No names, messages, cookies or IDs go with it, and IP addresses are not stored. The code is [`api/count.mjs`](api/count.mjs).
 - Your chat is never saved. Closing or reloading the page discards it. This browser keeps only your display settings: theme, format, name hiding, card order, hidden cards and language. Names, edited headlines, the cover title and the cover photo are never kept.
 - After the first visit the site works offline.
 
@@ -72,6 +72,8 @@ npm run build
 npx playwright test
 ```
 
+`e2e/visual.spec.ts` compares 8 screens with reference pictures (Linux only). After a change you meant to make, run `npx playwright test e2e/visual.spec.ts --update-snapshots` and look at the new pictures before you commit them.
+
 ### Putting your own address on the cards
 
 Each card carries the site address in its footer, and link previews use it too. Set it at build time:
@@ -89,7 +91,7 @@ The build is a plain static site in `out/`, so any static host works. On Vercel,
 
 ### Counting visits and wraps
 
-`api/count.ts` is a small Vercel function that keeps two running totals and the same totals per day (India time). It needs a free Upstash Redis database:
+`api/count.mjs` is a small Vercel function that keeps two running totals and the same totals per day (India time). It needs a free Upstash Redis database:
 
 1. In the Vercel project, open **Storage**, create an **Upstash for Redis** database on the free plan, and connect it to the project. This adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 2. Redeploy, open the site once, then open the database's data browser. The `chat-wrapped` key holds `visits`, `wraps` and one row per day for each.
@@ -102,12 +104,13 @@ A visit is one page load, so a reload counts again. The sample chat, preview dep
 |---|---|
 | `app/` | Pages, global styles and theme colours |
 | `components/cards/` | The cards |
-| `components/landing/`, `components/results/` | Home screen, export guide, results screen |
+| `components/ui/` | Buttons, dialog and segmented control shared by every screen |
+| `components/landing/`, `components/results/`, `components/story/` | Home screen and export guide, results screen, story viewer |
 | `lib/parse.ts`, `lib/readFile.ts` | Reading `.txt`/`.zip` exports into messages |
 | `lib/stats.ts`, `lib/anonymize.ts` | The numbers on the cards, and name hiding |
 | `lib/export.ts` | PNG export, share and zip |
 | `workers/parse.worker.ts` | Background worker that does the parsing |
-| `api/count.ts`, `lib/count.ts` | The anonymous counter |
+| `api/count.mjs`, `lib/count.ts` | The anonymous counter |
 | `public/sw.js`, `scripts/build-sw.mjs` | Offline support |
 | `fixtures/`, `e2e/` | Sample exports and browser tests |
 | `docs/` | Design notes, build plans and QA records |

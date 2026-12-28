@@ -6,7 +6,7 @@ import { FaqJsonLd } from '@/components/seo/FaqJsonLd';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
 import { LANG_SCRIPT } from '@/lib/langScript';
 import { SITE_URL } from '@/lib/site';
-import { THEMES } from '@/lib/theme';
+import { PAGE_BG } from '@/lib/theme';
 
 const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter' });
 const grotesk = Space_Grotesk({ subsets: ['latin', 'latin-ext'], weight: ['700'], variable: '--font-space-grotesk' });
@@ -40,7 +40,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: THEMES.dark.bg,
+  // Lets the page reach under a notch; the bars add the safe area back as padding.
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: PAGE_BG.light },
+    { media: '(prefers-color-scheme: dark)', color: PAGE_BG.dark },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

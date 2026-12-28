@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { cardComponent } from '@/components/cards';
 import { CardScopeContext } from '@/components/cards/scope';
+import { button } from '@/components/ui/button';
 import { CARD_W, POST_H } from '@/lib/format';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { sampleStats } from '@/lib/sample';
+import { REDUCED_MOTION, useMediaQuery } from '@/lib/useMediaQuery';
 
 const CARD_NUMBERS = [1, 2, 7] as const;
 const SCOPE = { kind: 'decorative' } as const;
 const ROTATE_MS = 4000;
-const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** Front, right and left slots, in the order of (i - front + 3) % 3. Offsets are in scaled card widths. */
 const SLOTS = [
@@ -21,14 +22,6 @@ const SLOTS = [
 ] as const;
 
 const identity = (sender: string) => sender;
-
-function subscribeReduced(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_QUERY);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-}
-const reducedSnapshot = () => window.matchMedia(REDUCED_QUERY).matches;
-const reducedServerSnapshot = () => false;
 
 function Fan({ front, children }: { front: number; children: (n: number, style: React.CSSProperties) => ReactNode }) {
   return CARD_NUMBERS.map((n, i) => {
@@ -40,9 +33,9 @@ function Fan({ front, children }: { front: number; children: (n: number, style: 
   });
 }
 
-export function CardStack({ className = '' }: { className?: string }) {
+export function CardStack() {
   const { t } = useT();
-  const reduced = useSyncExternalStore(subscribeReduced, reducedSnapshot, reducedServerSnapshot);
+  const reduced = useMediaQuery(REDUCED_MOTION);
   const [front, setFront] = useState(0);
   const [paused, setPaused] = useState(false);
   const [engaged, setEngaged] = useState(false);
@@ -74,7 +67,7 @@ export function CardStack({ className = '' }: { className?: string }) {
 
   return (
     <div
-      className={`flex flex-col items-center gap-2 ${className}`}
+      className="flex flex-col items-center gap-2"
       onMouseEnter={() => setEngaged(true)}
       onMouseLeave={() => setEngaged(false)}
       onFocus={() => setEngaged(true)}
@@ -84,7 +77,7 @@ export function CardStack({ className = '' }: { className?: string }) {
         ref={setBox}
         data-card-stack
         data-theme="dark"
-        className="relative h-[300px] w-full overflow-hidden [--s:0.55] lg:h-[460px] lg:[--s:0.78]"
+        className="relative h-80 w-full [--s:0.58] lg:h-[28rem] lg:[--s:0.8]"
       >
         <div aria-hidden="true" className="absolute inset-0">
           <CardScopeContext.Provider value={SCOPE}>
@@ -95,7 +88,7 @@ export function CardStack({ className = '' }: { className?: string }) {
                   <div
                     key={n}
                     style={{ ...style, width: CARD_W, height: POST_H, marginLeft: -CARD_W / 2, marginTop: -POST_H / 2 }}
-                    className="pointer-events-none absolute left-1/2 top-1/2 transition-transform duration-700 will-change-transform motion-reduce:transition-none"
+                    className="pointer-events-none absolute left-1/2 top-1/2 transition-transform duration-700 ease-glide will-change-transform motion-reduce:transition-none"
                   >
                     <Card stats={sampleStats} nameOf={identity} format="post" />
                   </div>
@@ -110,7 +103,7 @@ export function CardStack({ className = '' }: { className?: string }) {
           type="button"
           data-stack-toggle
           onClick={() => setPaused((p) => !p)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-mut hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green"
+          className={button('ghost')}
         >
           {paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />}
           {paused ? t('stack.play') : t('stack.pause')}

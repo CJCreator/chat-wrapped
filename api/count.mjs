@@ -7,8 +7,12 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' 
 /**
  * Vercel function behind the anonymous counter. It adds one to a running total and to today's total.
  * It reads the one word in the body and nothing else: no IP address, cookie or header is looked at, stored or logged.
+ *
+ * Plain .mjs on purpose: Vercel compiles a .ts file here to ES module code but loads it as CommonJS, which crashes.
+ * @param {Request} request
+ * @returns {Promise<Response>}
  */
-export async function POST(request: Request): Promise<Response> {
+export async function POST(request) {
   const total = TOTALS.get(await request.text());
   if (!total) return new Response(null, { status: 400 });
 
