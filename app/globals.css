@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Room for a floating box. Shorter windows (a phone on its side, 400% zoom) keep it in the page. */
+@custom-variant tall (@media (min-height: 36rem));
+
 /*
  * App tokens. Named by job, not by colour, so light and dark swap underneath them. Dark is the default.
  * Card colours are separate: they live in the --c-* variables below and never follow the system setting.
@@ -176,8 +179,10 @@ html:has(dialog[open]) { overflow: hidden; }
 /* Tabbing never parks the focused control under the top bar or the bottom dock. */
 html:has([data-topbar]) { scroll-padding-block: 5rem 6rem; }
 /* The invite box is taller. The page also gets room to scroll its last card clear of it. */
-html:has([data-share-toast]) { scroll-padding-bottom: 24rem; }
-html:has([data-share-toast]) #main { padding-bottom: 24rem; }
+@media (min-height: 36rem) {
+  html:has([data-share-toast]) { scroll-padding-bottom: 24rem; }
+  html:has([data-share-toast]) #main { padding-bottom: 24rem; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }

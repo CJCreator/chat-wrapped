@@ -65,6 +65,7 @@ Buttons are at least 44×44px. An icon on its own always has a name that says wh
 - **Edit:** headline and position are behind Edit under each card. Position uses Earlier and Later buttons, which work with a keyboard and a screen reader, so there is no drag handle.
 - **Movement:** cards rise in once, slide when reordered, and buttons press in slightly. All of it stops with `prefers-reduced-motion`.
 - **Focus:** scrolling leaves room for the bars and the invite box, so the focused control is never under them.
+- **Short windows** (400% zoom, a phone on its side): the invite box sits in the page instead of floating, so it cannot cover everything.
 
 ## Trade-offs
 - Hidden behind one more tap: headline editing, reordering, and cover editing. They are used less than Share, and they were pushing the cards off the screen.

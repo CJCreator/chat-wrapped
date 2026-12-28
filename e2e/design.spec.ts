@@ -105,29 +105,36 @@ test.describe('Keyboard focus', () => {
     { name: 'light', colorScheme: 'light' },
     { name: 'forced colours', colorScheme: 'dark', forcedColors: 'active' },
   ] as const) {
-    test(`always has a ring and is never covered: ${mode.name}`, async ({ browser }) => {
-      for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 640 }]) {
+    // The last two are a 1280px window at 200% and 400% zoom.
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 640 }, { width: 640, height: 400 }, { width: 320, height: 256 }]) {
+      test(`always has a ring and is never covered: ${mode.name}, ${viewport.width}x${viewport.height}`, async ({ browser }) => {
         const context = await browser.newContext({
           viewport, colorScheme: mode.colorScheme, forcedColors: 'forcedColors' in mode ? mode.forcedColors : 'none', reducedMotion: 'reduce',
         });
         const page = await context.newPage();
         await page.goto('/');
         const landing = await auditFocus(page, 40);
-        expect(landing.problems, `landing ${viewport.width}`).toEqual([]);
+        expect(landing.problems, 'landing').toEqual([]);
         expect(landing.visited).toBeGreaterThanOrEqual(14);
+
+        await page.getByTestId('chat-file-input').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('not a chat') });
+        await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+        const error = await auditFocus(page, 20);
+        expect(error.problems, 'error').toEqual([]);
+        expect(error.visited).toBeGreaterThanOrEqual(4);
 
         await openSample(page);
         await openCardEditor(page, 'Overview');
         await page.evaluate(() => (document.activeElement as HTMLElement).blur());
         const results = await auditFocus(page, 110);
-        expect(results.problems, `results ${viewport.width}`).toEqual([]);
+        expect(results.problems, 'results').toEqual([]);
         expect(results.visited).toBeGreaterThanOrEqual(50);
 
         // The box that opens after the first download lies over the page.
         await page.getByRole('button', { name: 'Download Overview as PNG' }).click();
         await expect(page.locator('[data-share-toast]')).toBeVisible();
         const withToast = await auditFocus(page, 110);
-        expect(withToast.problems, `results with the invite box ${viewport.width}`).toEqual([]);
+        expect(withToast.problems, 'results with the invite box').toEqual([]);
         await page.locator('[data-share-toast]').getByRole('button').first().click();
 
         if (viewport.width < 1024) {
@@ -136,10 +143,17 @@ test.describe('Keyboard focus', () => {
           const sheet = await auditFocus(page, 45);
           expect(sheet.problems, 'customize sheet').toEqual([]);
           expect(sheet.visited).toBeGreaterThanOrEqual(15);
+          await page.keyboard.press('Escape');
         }
+
+        await page.getByRole('button', { name: 'Play story' }).click();
+        await expect(page.getByRole('dialog', { name: 'Story' })).toBeVisible();
+        const story = await auditFocus(page, 10);
+        expect(story.problems, 'story').toEqual([]);
+        expect(story.visited).toBeGreaterThanOrEqual(3);
         await context.close();
-      }
-    });
+      });
+    }
   }
 
   test('skip link is the first stop and lands on the content', async ({ page }) => {

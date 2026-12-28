@@ -8,6 +8,7 @@ import { buildCaption, whatsAppUrl } from '@/lib/shareLoop';
 import { NoticeLine, type Notice } from './Snackbar';
 
 /**
+ * It floats, except in short windows, where it would cover everything and sits at the end of the page instead.
  * On wide screens it opens on the left, over the cards: they scroll out from under it, the customize panel cannot.
  * `notice` is what the page message would say. This box covers its place, so it shows it instead.
  */
@@ -65,7 +66,7 @@ export function ShareToast({ open, notice, onClose }: { open: boolean; notice: N
           role="region"
           aria-labelledby={headingId}
           onKeyDown={onKeyDown}
-          className="fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-toast rounded-panel border border-line bg-surface p-4 shadow-pop transition duration-300 ease-glide motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0 sm:bottom-6 sm:left-auto sm:right-6 sm:w-96 lg:left-6 lg:right-auto"
+          className="mx-4 mb-28 rounded-panel border border-line bg-surface p-4 shadow-pop transition duration-300 ease-glide motion-safe:starting:translate-y-4 motion-safe:starting:opacity-0 sm:mb-6 sm:w-96 tall:fixed tall:inset-x-4 tall:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] tall:z-toast tall:m-0 tall:sm:bottom-6 tall:sm:left-auto tall:sm:right-6 tall:lg:left-6 tall:lg:right-auto"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 pt-2">
