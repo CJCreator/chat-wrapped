@@ -8,6 +8,7 @@ export const landing: HiComplete['landing'] = {
   subline: 'अपने WhatsApp export से बनाइए शेयर करने लायक कार्ड। कौन सबसे ज़्यादा बोलता है, कौन सबसे जल्दी रिप्लाई करता है, और बहुत कुछ।',
   dropPointer: 'अपनी चैट export यहाँ ड्रॉप करें',
   dropTouch: 'अपनी चैट export चुनें',
+  dropRelease: 'शुरू करने के लिए छोड़ें',
   accept: 'WhatsApp की .txt या .zip फ़ाइल, {max} मैसेज तक',
   chooseFile: 'चैट फ़ाइल चुनें',
   trySample: 'सैंपल ग्रुप चैट आज़माएँ',

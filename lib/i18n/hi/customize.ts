@@ -2,6 +2,11 @@ import type { HiComplete } from './types';
 
 export const customize: HiComplete['customize'] = {
   sheetTitle: 'कार्ड कस्टमाइज़ करें',
+  panelHint: 'बदलाव तुरंत हर कार्ड पर दिखते हैं।',
+  hideNamesHint: 'शेयर या सेव होने वाले हर कार्ड पर लागू होता है।',
+  undo: 'वापस लाएँ',
+  choosePhoto: 'फ़ोटो चुनें',
+  changePhoto: 'फ़ोटो बदलें',
   done: 'हो गया',
   reset: 'रीसेट',
   prevCard: 'पिछला कार्ड',

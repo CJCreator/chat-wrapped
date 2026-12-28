@@ -60,6 +60,9 @@ export const THEMES: Record<ThemeName, ThemeTokens> = {
   },
 };
 
+/** The browser's own bar around the page. Same colours as --color-canvas in app/globals.css. */
+export const PAGE_BG = { dark: THEMES.dark.bg, light: '#F4F7F9' } as const;
+
 /** Accent swatches for the cover editor: each theme's own green, then coral, sky, orange, teal and rose. */
 export const ACCENT_PRESETS: { name: string; hex: string }[] = [
   { name: 'WhatsApp green', hex: THEMES.dark.a1 },

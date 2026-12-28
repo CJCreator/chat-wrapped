@@ -236,7 +236,7 @@ test.describe('Sprint v1.1 browser tests', () => {
 
     const [card1Download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Download PNG: Overview' }).click(),
+      page.getByRole('button', { name: 'Download Overview as PNG' }).click(),
     ]);
     const card1Path = await card1Download.path();
     expect(card1Path).toBeTruthy();
@@ -364,7 +364,7 @@ test.describe('Sprint v1.1 browser tests', () => {
     }
   });
 
-  test('10. Accessibility: touch targets, image alt rules, and zoom aria-describedby', async ({ browser }) => {
+  test('10. Accessibility: touch targets, image alt rules, and cards readable by screen readers', async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 360, height: 740 },
       isMobile: true,
@@ -378,6 +378,7 @@ test.describe('Sprint v1.1 browser tests', () => {
       await waitForResultsReady(page, 9);
 
       await page.getByRole('button', { name: 'Looks wrong? Change date format' }).click();
+      await page.getByRole('button', { name: 'Customize' }).click();
       await page.getByRole('button', { name: 'Edit cover card' }).click();
 
       const pngBuffer = await createSolidPngBuffer(context);
@@ -387,11 +388,13 @@ test.describe('Sprint v1.1 browser tests', () => {
         buffer: pngBuffer,
       });
       await expect(page.locator('#card-1 [data-cover-photo]')).toBeVisible();
+      await assertTouchTargets(page, 'customize-sheet-cover-editor');
+      await page.getByRole('button', { name: 'Done' }).click();
 
       await page.locator('[data-people-picker] [data-person-id]').first().click();
       await waitForResultsReady(page, 10);
 
-      await assertTouchTargets(page, 'results-cover-editor-and-person');
+      await assertTouchTargets(page, 'results-and-person');
 
       const imgProblems = await page.evaluate(() => {
         const problems: string[] = [];
@@ -413,24 +416,9 @@ test.describe('Sprint v1.1 browser tests', () => {
 
       const zoomButtons = page.getByRole('button', { name: /^Open .+ full screen$/ });
       await expect(zoomButtons).toHaveCount(10);
-      const describedByProblems = await page.evaluate(() => {
-        const problems: string[] = [];
-        const buttons = Array.from(document.querySelectorAll('button')).filter((btn) =>
-          /^Open .+ full screen$/.test((btn.getAttribute('aria-label') || btn.textContent || '').trim())
-        );
-        for (const btn of buttons) {
-          const id = btn.getAttribute('aria-describedby');
-          if (!id) {
-            problems.push(`Zoom button "${btn.getAttribute('aria-label')}" missing aria-describedby`);
-            continue;
-          }
-          if (!document.getElementById(id)) {
-            problems.push(`Zoom button "${btn.getAttribute('aria-label')}" aria-describedby="${id}" not found`);
-          }
-        }
-        return problems;
-      });
-      expect(describedByProblems).toEqual([]);
+      // The card's own words must reach a screen reader, not sit inside a button that replaces them with its label.
+      await expect(page.locator('button [data-card], [aria-hidden="true"] #card-1')).toHaveCount(0);
+      expect(await page.locator('[data-card-slot="1"]').ariaSnapshot()).toContain('133 active days');
     } finally {
       await context.close();
     }

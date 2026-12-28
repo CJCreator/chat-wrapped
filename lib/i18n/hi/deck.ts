@@ -1,7 +1,7 @@
 import type { HiComplete } from './types';
 
 export const deck: HiComplete['deck'] = {
-  position: 'कार्ड {pos} / {total}: {title}',
+  position: '{title}, कार्ड {pos} / {total}',
   hiddenLabel: '{title}, छुपा हुआ',
   skippedLabel: '{title}, छोड़ा गया: डेटा काफ़ी नहीं',
   movedUnshown: '{title} खिसकाया गया। यह दिखाया नहीं जा रहा, इसलिए स्टोरी का क्रम वही है।',

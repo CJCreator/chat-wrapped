@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { EyeOff } from 'lucide-react';
+import { button, textLink } from '@/components/ui/button';
 import type { AnonymizeMode } from '@/lib/types';
 import { useT } from '@/lib/i18n/I18nProvider';
 
@@ -9,9 +11,6 @@ interface NamesHintProps {
   disabled: boolean;
   onUseFirstNames(): void;
 }
-
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
-const action = `inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold disabled:opacity-50 ${focusRing}`;
 
 /** Remembered for this visit only, so "Not now" is respected until the page reloads. */
 let dismissedThisVisit = false;
@@ -25,9 +24,10 @@ export function NamesHint({ mode, disabled, onUseFirstNames }: NamesHintProps) {
   return (
     <>
       {mode === 'off' && !dismissed && (
-        <div data-names-hint className="flex flex-wrap items-center gap-x-3 text-sm text-mut">
-          <p className="min-w-0">{t('customize.namesHint')}</p>
-          <div className="flex flex-wrap">
+        <div data-names-hint className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-raised py-1 pl-3 pr-1 text-sm">
+          <EyeOff size={18} aria-hidden="true" className="hidden shrink-0 text-muted sm:block" />
+          <p className="min-w-0 flex-1 basis-56 py-1.5 text-pretty">{t('customize.namesHint')}</p>
+          <div className="flex items-center">
             <button
               type="button"
               disabled={disabled}
@@ -35,7 +35,7 @@ export function NamesHint({ mode, disabled, onUseFirstNames }: NamesHintProps) {
                 setApplied(true);
                 onUseFirstNames();
               }}
-              className={`${action} text-green underline underline-offset-4`}
+              className={`${textLink} mr-2`}
             >
               {t('customize.useFirstNames')}
             </button>
@@ -45,14 +45,14 @@ export function NamesHint({ mode, disabled, onUseFirstNames }: NamesHintProps) {
                 dismissedThisVisit = true;
                 setDismissed(true);
               }}
-              className={`${action} text-mut hover:text-ink`}
+              className={`${button('ghost')} px-3 hover:bg-raised-hover`}
             >
               {t('customize.notNow')}
             </button>
           </div>
         </div>
       )}
-      <div role="status" className="text-sm font-semibold text-green empty:hidden">
+      <div role="status" className="flex min-h-13 items-center rounded-control bg-raised px-3 text-sm font-semibold empty:hidden">
         {applied && mode === 'first' ? t('customize.namesApplied') : null}
       </div>
     </>

@@ -72,6 +72,8 @@ npm run build
 npx playwright test
 ```
 
+`e2e/visual.spec.ts` compares 8 screens with reference pictures (Linux only). After a change you meant to make, run `npx playwright test e2e/visual.spec.ts --update-snapshots` and look at the new pictures before you commit them.
+
 ### Putting your own address on the cards
 
 Each card carries the site address in its footer, and link previews use it too. Set it at build time:
@@ -102,7 +104,8 @@ A visit is one page load, so a reload counts again. The sample chat, preview dep
 |---|---|
 | `app/` | Pages, global styles and theme colours |
 | `components/cards/` | The cards |
-| `components/landing/`, `components/results/` | Home screen, export guide, results screen |
+| `components/ui/` | Buttons, dialog and segmented control shared by every screen |
+| `components/landing/`, `components/results/`, `components/story/` | Home screen and export guide, results screen, story viewer |
 | `lib/parse.ts`, `lib/readFile.ts` | Reading `.txt`/`.zip` exports into messages |
 | `lib/stats.ts`, `lib/anonymize.ts` | The numbers on the cards, and name hiding |
 | `lib/export.ts` | PNG export, share and zip |

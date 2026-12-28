@@ -1,15 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, CircleAlert, Download, Eye, EyeOff, LoaderCircle, Pencil, Share2 } from 'lucide-react';
 import { CardScopeContext } from '@/components/cards/scope';
+import { button } from '@/components/ui/button';
 import { download, shareOrDownload, warmCard } from '@/lib/export';
 import { useT } from '@/lib/i18n/I18nProvider';
 import type { CardFormat, ThemeName } from '@/lib/types';
 import type { ShareResult } from '@/types/chat';
 import { CardZoom } from './CardZoom';
-import { EditHeadline } from './EditHeadline';
-import { ReorderButtons } from './ReorderButtons';
+import { EditCard, type CardMove } from './EditCard';
+import { SLOT } from './layout';
 
 const CARD_WIDTH = 400;
 const CARD_HEIGHT: Record<CardFormat, number> = { post: 500, story: 711 };
@@ -30,8 +31,8 @@ interface CardBlockProps {
   onHiddenChange: (hidden: boolean) => void;
   headline: string | undefined;
   onHeadlineChange: (text: string | null) => void;
-  move?: { canUp: boolean; canDown: boolean; onMove: (dir: -1 | 1) => void };
-  /** Accessible name of the block, e.g. "Card 2 of 9: Chatterbox". */
+  move?: CardMove;
+  /** Accessible name of the block, e.g. "Chatterbox, card 2 of 9". */
   positionLabel: string;
   /** Visible text and name of the Share button when it is not just "Share {title}". */
   shareLabel?: string;
@@ -54,6 +55,9 @@ export function CardBlock({
   n, title, filename, theme, format, version, revision, hidden, skipped, onHiddenChange, headline, onHeadlineChange, move, positionLabel, shareLabel, wrapperStyle, pending, busy, onBusyChange, onExported, children,
 }: CardBlockProps) {
   const { t } = useT();
+  const editId = useId();
+  const [editing, setEditing] = useState(false);
+  const [working, setWorking] = useState<'share' | 'download' | null>(null);
   const dimmed = hidden || skipped;
   const scope = useMemo(() => ({ kind: 'live' as const, headline }), [headline]);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -92,13 +96,14 @@ export function CardBlock({
     return () => { clearTimeout(timer); observer.disconnect(); };
   }, [pending, cacheKey, getCard]);
 
-  const run = async (action: (card: HTMLElement) => Promise<ShareResult>) => {
+  const run = async (kind: 'share' | 'download') => {
     const card = getCard();
     if (!card || busy) return;
     onBusyChange(true);
+    setWorking(kind);
     setResult(null);
     try {
-      const outcome = await action(card);
+      const outcome = await (kind === 'share' ? shareOrDownload : download)(card, filename, cacheKey);
       if (outcome !== 'cancelled') {
         setResult({ key: cacheKey, status: outcome === 'shared' ? 'shared' : 'saved' });
         onExported(outcome);
@@ -107,25 +112,20 @@ export function CardBlock({
       setResult({ key: cacheKey, status: 'failed' });
     } finally {
       onBusyChange(false);
+      setWorking(null);
     }
   };
 
-
-  const shown = result && result.key === cacheKey ? t(`cardActions.${result.status}`) : '';
-  const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
+  const status = result && result.key === cacheKey ? result.status : null;
+  const StatusIcon = status === 'failed' ? CircleAlert : Check;
 
   return (
-    <div
-      data-card-slot={n}
-      role="group"
-      aria-label={positionLabel}
-      className="flex w-[min(390px,calc(100vw-2rem))] shrink-0 snap-start flex-col gap-3 sm:w-auto sm:shrink"
-    >
+    <div data-card-slot={n} role="group" aria-label={positionLabel} className={`flex flex-col gap-3 ${SLOT}`}>
       <div className="relative">
-        <CardZoom n={n} title={title} cacheKey={cacheKey} getCard={getCard} disabled={busy}>
+        <CardZoom title={title} cacheKey={cacheKey} getCard={getCard} format={format} disabled={busy}>
           <div
             ref={boxRef}
-            className={`w-full overflow-hidden transition-opacity motion-reduce:transition-none ${dimmed ? 'opacity-50' : ''}`}
+            className={`w-full overflow-hidden rounded-card transition-opacity motion-reduce:transition-none ${dimmed ? 'opacity-50' : ''}`}
             style={{ height: CARD_HEIGHT[format] * scale }}
           >
             <div
@@ -140,54 +140,77 @@ export function CardBlock({
           </div>
         </CardZoom>
         {hidden && !skipped && (
-          <span className="pointer-events-none absolute left-2 top-2 rounded-full border border-line bg-bg px-3 py-1 text-xs font-semibold text-ink">
+          <span className="pointer-events-none absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-canvas px-3 py-1 text-xs font-semibold">
+            <EyeOff size={14} aria-hidden="true" />
             {t('cardActions.hiddenChip')}
           </span>
         )}
       </div>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           aria-label={shareLabel ?? t('cardActions.shareName', { title })}
           disabled={busy}
-          onClick={() => run((card) => shareOrDownload(card, filename, cacheKey))}
-          className={`min-h-11 flex-1 rounded-xl bg-green text-sm font-bold text-bg transition motion-reduce:transition-none hover:brightness-110 ${ring} disabled:opacity-50`}
+          onClick={() => run('share')}
+          className={`${button('secondary')} min-w-0 flex-1 basis-24`}
         >
+          {working === 'share' ? <Spinner /> : <Share2 size={18} aria-hidden="true" className="shrink-0" />}
           {shareLabel ?? t('cardActions.share')}
         </button>
         <button
           type="button"
           aria-label={t('cardActions.downloadName', { title })}
+          title={t('cardActions.downloadPng')}
           disabled={busy}
-          onClick={() => run((card) => download(card, filename, cacheKey))}
-          className={`min-h-11 flex-1 rounded-xl border border-line text-sm font-semibold text-ink transition motion-reduce:transition-none hover:bg-elev ${ring} disabled:opacity-50`}
+          onClick={() => run('download')}
+          className={button('outline', 'icon')}
         >
-          {t('cardActions.downloadPng')}
+          {working === 'download' ? <Spinner /> : <Download size={18} aria-hidden="true" />}
         </button>
-      </div>
-      {skipped ? (
-        <p data-card-skipped className="text-sm text-mut">{t('cardActions.skippedNote')}</p>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line text-ink transition motion-reduce:transition-none hover:bg-elev has-[:checked]:border-green has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green">
-            <input
-              type="checkbox"
-              data-include-toggle={n}
-              checked={!hidden}
+        {!skipped && (
+          <>
+            <label title={t('cardActions.showCard', { title })} className={`${button('outline', 'icon')} focus-ring-within has-disabled:cursor-not-allowed has-disabled:opacity-50`}>
+              <input
+                type="checkbox"
+                data-include-toggle={n}
+                checked={!hidden}
+                disabled={busy}
+                onChange={(e) => onHiddenChange(!e.target.checked)}
+                className="sr-only"
+              />
+              {hidden ? <EyeOff size={18} aria-hidden="true" className="text-muted" /> : <Eye size={18} aria-hidden="true" />}
+              <span className="sr-only">{t('cardActions.showCard', { title })}</span>
+            </label>
+            <button
+              type="button"
+              aria-label={t('cardActions.editName', { title })}
+              aria-expanded={editing}
+              aria-controls={editId}
               disabled={busy}
-              onChange={(e) => onHiddenChange(!e.target.checked)}
-              className="sr-only"
-            />
-            {hidden ? <EyeOff aria-hidden="true" className="h-5 w-5" /> : <Eye aria-hidden="true" className="h-5 w-5 text-green" />}
-            <span className="sr-only">{t('cardActions.showCard', { title })}</span>
-          </label>
-          {move && <ReorderButtons title={title} canUp={move.canUp} canDown={move.canDown} disabled={busy} onMove={move.onMove} />}
-          <EditHeadline title={title} value={headline ?? ''} disabled={busy} onChange={onHeadlineChange} />
-        </div>
+              onClick={() => setEditing((open) => !open)}
+              className={`${button('outline')} px-3 aria-expanded:bg-raised`}
+            >
+              <Pencil size={16} aria-hidden="true" className="shrink-0" />
+              {t('cardActions.edit')}
+            </button>
+          </>
+        )}
+      </div>
+      {editing && !skipped && (
+        <EditCard id={editId} title={title} headline={headline ?? ''} onHeadlineChange={onHeadlineChange} move={move} disabled={busy} />
       )}
-      {shown && (
-        <p role="status" data-share-status className="text-xs text-mut">{shown}</p>
-      )}
+      {skipped && <p data-card-skipped className="text-sm text-muted text-pretty">{t('cardActions.skippedNote')}</p>}
+      {/* Always takes up its line, so "Saved" never pushes the cards below it down. */}
+      <p
+        role="status"
+        data-share-status={status ? '' : undefined}
+        className={`-mt-1 flex min-h-5 items-center gap-1.5 text-sm font-medium ${status === 'failed' ? 'text-danger-ink' : 'text-accent-ink'}`}
+      >
+        {status && <StatusIcon size={16} aria-hidden="true" className="shrink-0" />}
+        {status && t(`cardActions.${status}`)}
+      </p>
     </div>
   );
 }
+
+const Spinner = () => <LoaderCircle size={18} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />;

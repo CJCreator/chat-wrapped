@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { assertTouchTargets, waitForResultsReady } from './helpers';
+import { assertTouchTargets, openCardEditor, waitForResultsReady } from './helpers';
 
 const ANDROID_FIXTURE = path.resolve(process.cwd(), 'fixtures/chats/android-24h-dmy.txt');
 const EXPECTED_JSON_PATH = path.resolve(process.cwd(), 'fixtures/chats/expected.json');
@@ -31,6 +31,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await expect(page.locator('[data-cards-grid]')).toHaveAttribute('aria-busy', 'false');
 
     await page.locator('label:has([data-include-toggle="7"])').click();
+    await openCardEditor(page, 'Night owl');
     await page.getByRole('button', { name: 'Move Night owl earlier' }).click();
 
     await page.locator('[data-people-picker] [data-person-id]').first().click();
@@ -39,8 +40,8 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await page.getByRole('button', { name: 'Edit cover card' }).click();
     await page.getByRole('textbox', { name: 'Group name on cards' }).fill(typedCoverTitle);
 
-    await page.getByRole('button', { name: 'Edit text: Chatterbox headline' }).click();
-    await page.getByRole('textbox', { name: 'Headline' }).fill(typedHeadline);
+    await openCardEditor(page, 'Chatterbox');
+    await page.locator('[data-card-slot="2"]').getByRole('textbox', { name: 'Headline' }).fill(typedHeadline);
 
     await page.getByRole('button', { name: 'हिन्दी' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
@@ -185,7 +186,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await expect(page.locator('[data-share-toast]')).toHaveCount(0);
 
     // Successful download opens toast
-    await page.getByRole('button', { name: 'Download PNG: Overview' }).click();
+    await page.getByRole('button', { name: 'Download Overview as PNG' }).click();
     const toast = page.locator('[data-share-toast]');
     await expect(toast).toBeVisible();
     await expect(toast).toHaveAttribute('role', 'region');
@@ -215,7 +216,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await expect(toast).toBeHidden();
 
     // Subsequent download does not auto-open toast; Invite friends reopens it
-    await page.getByRole('button', { name: 'Download PNG: Chatterbox' }).click();
+    await page.getByRole('button', { name: 'Download Chatterbox as PNG' }).click();
     await expect(page.locator('[data-share-status]').first()).toHaveText('Saved');
     await expect(toast).toBeHidden();
 
@@ -244,7 +245,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     const installBtn = page.locator('[data-install-button]');
     await expect(installBtn).toHaveCount(0);
 
-    const navHeightBefore = (await page.locator('header nav').boundingBox())!.height;
+    const navHeightBefore = (await page.locator('header').first().boundingBox())!.height;
 
     await page.evaluate(() => {
       const w = window as unknown as { __promptCalled: number };
@@ -261,7 +262,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
 
     await expect(installBtn).toBeVisible();
     await expect(installBtn).toHaveAccessibleName('Install app');
-    const navHeightAfter = (await page.locator('header nav').boundingBox())!.height;
+    const navHeightAfter = (await page.locator('header').first().boundingBox())!.height;
     expect(navHeightAfter).toBe(navHeightBefore);
 
     await installBtn.click();
@@ -403,7 +404,7 @@ test.describe('Frontend sprint: settings, names hint, share loop, PWA, i18n, pri
     await waitForResultsReady(page, 9);
 
     // Results: edit headline open, names hint, reorder, hide, share toast -> touch targets + focus-visible
-    await page.getByRole('button', { name: 'Edit text: Overview headline' }).click();
+    await openCardEditor(page, 'Overview');
     await page.getByRole('textbox', { name: 'Headline' }).fill('Trip 2026');
     await page.getByRole('button', { name: 'Move Overview later' }).click();
     await page.locator('label:has([data-include-toggle="7"])').click();

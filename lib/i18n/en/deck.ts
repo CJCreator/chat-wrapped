@@ -1,5 +1,5 @@
 export const deck = {
-  position: 'Card {pos} of {total}: {title}',
+  position: '{title}, card {pos} of {total}',
   hiddenLabel: '{title}, hidden',
   skippedLabel: '{title}, skipped: not enough data',
   moved: '{title} moved to position {pos} of {total}.',

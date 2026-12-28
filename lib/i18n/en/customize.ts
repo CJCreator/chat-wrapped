@@ -1,5 +1,10 @@
 export const customize = {
   sheetTitle: 'Customize cards',
+  panelHint: 'Changes show on every card right away.',
+  hideNamesHint: 'Applies to every card you share or save.',
+  undo: 'Undo',
+  choosePhoto: 'Choose photo',
+  changePhoto: 'Change photo',
   done: 'Done',
   reset: 'Reset',
   prevCard: 'Previous card',

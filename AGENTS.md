@@ -4,7 +4,7 @@ Browser-only, privacy-first. User drops a WhatsApp `.txt`/`.zip` export → pars
 
 **Stack:** Next.js (static export, App Router) + TypeScript + Tailwind v4, `html-to-image`, `jszip`, `fflate`/`jszip` for reading `.zip`. Deploy: Vercel/Cloudflare free tier. PWA (offline after first load).
 
-**Design source of truth:** Figma https://www.figma.com/design/HVrL139187BW56JNkuhDn3 — see `docs/DESIGN.md` for tokens, node IDs and per-screen specs. Cards already exist as React in `components/cards/*` (pixel-matched to Figma); wire them to real stats, don't redesign.
+**Design source of truth:** Figma https://www.figma.com/design/HVrL139187BW56JNkuhDn3 — see `docs/DESIGN.md` for tokens, node IDs and per-screen specs. Cards already exist as React in `components/cards/*` (pixel-matched to Figma); wire them to real stats, don't redesign. The app around the cards follows the tokens, components and rules in `docs/DESIGN.md`, not Figma.
 
 ## Bootstrap (run once)
 ```bash

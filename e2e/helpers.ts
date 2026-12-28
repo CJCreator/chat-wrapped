@@ -31,6 +31,13 @@ export async function waitForResultsReady(page: Page, expectedCount = 9): Promis
   await expect(page.locator('[data-cards-grid]')).toHaveAttribute('aria-busy', 'false');
 }
 
+/** Headline and position live behind the Edit button under each card. */
+export async function openCardEditor(page: Page, title: string): Promise<void> {
+  const edit = page.getByRole('button', { name: `Edit ${title}`, exact: true });
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-expanded', 'true');
+}
+
 export async function createSolidPngBuffer(
   context: BrowserContext,
   width = 120,

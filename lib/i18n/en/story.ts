@@ -8,7 +8,7 @@ export const story = {
   done: 'Done',
   share: 'Share this card',
   progress: 'Card {pos} of {total}',
-  live: 'Card {pos} of {total}: {title}',
+  live: '{title}, card {pos} of {total}',
   empty: 'Every card is hidden. Show at least one card to play the story.',
   shareFailed: 'Could not make the image. Please try again.',
 } as const;

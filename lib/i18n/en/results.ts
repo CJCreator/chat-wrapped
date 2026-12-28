@@ -1,5 +1,5 @@
 export const results = {
-  startOver: '← Start over',
+  startOver: 'Start over',
   customize: 'Customize',
   parsedLocally: 'Parsed locally',
   playStory: 'Play story',

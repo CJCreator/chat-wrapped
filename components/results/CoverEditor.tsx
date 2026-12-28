@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import type { CoverOptions, ThemeName } from '@/types/chat';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Check, CircleAlert } from 'lucide-react';
+import { button, field } from '@/components/ui/button';
+import type { CoverOptions } from '@/types/chat';
 import { useT } from '@/lib/i18n/I18nProvider';
 import type { Key } from '@/lib/i18n';
 import { coverPhotoFromFile } from '@/lib/photo';
@@ -9,7 +11,6 @@ import { ACCENT_PRESETS } from '@/lib/theme';
 
 interface CoverEditorProps {
   cover: CoverOptions;
-  theme: ThemeName;
   masked: boolean;
   defaultTitle: string;
   disabled: boolean;
@@ -30,10 +31,6 @@ const ACCENT_NAMES: Record<string, Key> = {
   Rose: 'customize.accentRose',
 };
 
-const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green';
-const fieldLabel = 'text-[11px] font-semibold uppercase tracking-wider text-mut';
-const buttonClass = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-bg px-4 text-sm font-semibold text-ink disabled:opacity-50 ${focusRing}`;
-
 /** Cuts to 60 graphemes without adding an ellipsis, so an emoji is never split. */
 function clipTitle(s: string): string {
   const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)];
@@ -43,6 +40,7 @@ function clipTitle(s: string): string {
 /** Group name, group photo and accent colour for the Overview card. Everything stays in page memory. */
 export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, onChange }: CoverEditorProps) {
   const { t } = useT();
+  const id = useId();
   const [photoError, setPhotoError] = useState<Key | ''>('');
   const [dragged, setDragged] = useState<string | null>(null);
   const latest = useRef(cover);
@@ -79,41 +77,43 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
   const accent = (dragged ?? cover.accent)?.toLowerCase() ?? null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="cover-title" className={fieldLabel}>{t('customize.groupName')}</label>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-title`} className="eyebrow">{t('customize.groupName')}</label>
         <input
-          id="cover-title"
+          id={`${id}-title`}
           type="text"
           dir="auto"
           value={cover.title}
           placeholder={defaultTitle}
           disabled={disabled}
           onChange={(e) => onChange({ ...cover, title: clipTitle(e.target.value) })}
-          className={`min-h-11 rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink placeholder:text-mut disabled:opacity-50 ${focusRing}`}
+          className={field}
         />
-        {masked && <p className="text-xs text-mut">{t('customize.maskOn')}</p>}
+        {masked && <p className="text-xs text-muted">{t('customize.maskOn')}</p>}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="cover-photo" className={fieldLabel}>{t('customize.groupPhoto')}</label>
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="eyebrow">{t('customize.groupPhoto')}</span>
+        <div className="flex flex-wrap items-center gap-2">
           {cover.photo && (
             // eslint-disable-next-line @next/next/no-img-element -- a local data: URL, nothing for next/image to optimise
-            <img src={cover.photo} alt={t('customize.photoPreview')} className="h-14 w-14 rounded-full object-cover" />
+            <img src={cover.photo} alt={t('customize.photoPreview')} width={44} height={44} className="size-11 rounded-full object-cover" />
           )}
-          <input
-            id="cover-photo"
-            data-testid="cover-photo-input"
-            type="file"
-            accept="image/*"
-            disabled={disabled}
-            onChange={(e) => {
-              void pickPhoto(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-            className={`min-h-11 max-w-full text-sm text-mut file:mr-3 file:min-h-11 file:rounded-xl file:border-0 file:bg-elev file:px-4 file:text-sm file:font-semibold file:text-ink disabled:opacity-50 ${focusRing}`}
-          />
+          <label className={`${button('secondary')} focus-ring-within has-disabled:cursor-not-allowed has-disabled:opacity-50`}>
+            {t(cover.photo ? 'customize.changePhoto' : 'customize.choosePhoto')}
+            <input
+              data-testid="cover-photo-input"
+              type="file"
+              accept="image/*"
+              disabled={disabled}
+              onChange={(e) => {
+                void pickPhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+              className="sr-only"
+            />
+          </label>
           {cover.photo && (
             <button
               type="button"
@@ -122,37 +122,39 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
                 setPhotoError('');
                 onChange({ ...cover, photo: null });
               }}
-              className={buttonClass}
+              className={button('ghost')}
             >
               {t('customize.removePhoto')}
             </button>
           )}
         </div>
         {photoError && (
-          <p role="alert" className="text-sm font-medium text-yellow">
+          <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-danger-ink">
+            <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
             {t(photoError)}
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span id="accent-label" className={fieldLabel}>{t('customize.accentColour')}</span>
-        <div role="radiogroup" aria-labelledby="accent-label" className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-1.5">
+        <span id={`${id}-accent`} className="eyebrow">{t('customize.accentColour')}</span>
+        <div role="radiogroup" aria-labelledby={`${id}-accent`} className="flex flex-wrap items-center gap-2">
           {ACCENT_PRESETS.map(({ name, hex }) => (
             <label
               key={hex}
               style={{ backgroundColor: hex }}
-              className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-card has-[:checked]:ring-2 has-[:checked]:ring-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-green has-[:disabled]:opacity-50"
+              className="focus-ring-within relative inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-black ring-offset-2 ring-offset-surface forced-color-adjust-none has-checked:ring-2 has-checked:ring-ink has-disabled:cursor-not-allowed has-disabled:opacity-50"
             >
               <input
                 type="radio"
-                name="accent"
+                name={`${id}-accent`}
                 value={hex}
                 checked={accent === hex.toLowerCase()}
                 disabled={disabled}
                 onChange={() => pickAccent(hex)}
-                className="sr-only"
+                className="peer sr-only"
               />
+              <Check size={20} strokeWidth={2.5} aria-hidden="true" className="hidden peer-checked:block" />
               <span className="sr-only">{ACCENT_NAMES[name] ? t(ACCENT_NAMES[name]) : name}</span>
             </label>
           ))}
@@ -162,23 +164,14 @@ export function CoverEditor({ cover, masked, defaultTitle, disabled, adjusted, o
             value={dragged ?? cover.accent ?? ACCENT_PRESETS[0].hex}
             disabled={disabled}
             onChange={(e) => dragAccent(e.target.value)}
-            className={`h-11 w-11 cursor-pointer rounded-xl border border-line bg-bg p-1 disabled:opacity-50 ${focusRing}`}
+            className="size-11 cursor-pointer rounded-control border border-line-strong bg-canvas p-1 disabled:opacity-50"
           />
-          <button
-            type="button"
-            disabled={disabled || cover.accent === null}
-            onClick={() => pickAccent(null)}
-            className={buttonClass}
-          >
+          <button type="button" disabled={disabled || cover.accent === null} onClick={() => pickAccent(null)} className={button('ghost')}>
             {t('customize.resetColour')}
           </button>
         </div>
-        <div role="status" className="empty:-mt-2">
-          {adjusted && (
-            <p data-accent-adjusted className="text-xs text-mut">
-              {t('customize.accentAdjusted')}
-            </p>
-          )}
+        <div role="status">
+          {adjusted && <p data-accent-adjusted className="text-xs text-muted">{t('customize.accentAdjusted')}</p>}
         </div>
       </div>
     </div>
